@@ -10,6 +10,20 @@ It works alongside the official Zeekr app (which keeps the Bluetooth key and
 the owner-only features) and adds what that app does not have: history,
 costs, alerts, automations and an app the whole household can open.
 
+## Why
+
+The official Zeekr app covers the basics, but it keeps no history of
+charging or driving, works out no running costs, sends no custom alerts and
+runs no automations. ZZZKR adds those, using the same cloud connection as the
+official app, until Zeekr adds them itself. The name is "zzz" (asleep, waiting
+for the official features) plus "KR" from Zeekr.
+
+It is also meant to cost nothing and need nothing at home. Other ways to get
+these features need a computer or home server running all the time (for
+example Home Assistant with a Zeekr integration), or a paid subscription.
+ZZZKR runs entirely on a free Cloudflare account: no server to buy, set up or
+keep on, nothing to pay, and it keeps working when your own computer is off.
+
 | Phone | Desktop |
 |---|---|
 | ![Home on a phone](docs/screenshots/home-mobile.png) | ![Home on desktop](docs/screenshots/home-desktop.png) |
