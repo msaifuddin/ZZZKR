@@ -293,10 +293,10 @@ _add(CommandSpec("boot_open", "Release boot latch", "openings", "reported", serv
 _add(CommandSpec("frunk_open", "Release frunk", "openings", "reported", service_id="RDU",
                  build=_static(("target", "hood")), verify=_frunk_open, sensitive=True,
                  note="Unlocks the frunk latch only; lift by hand, and close it firmly by hand. Confirmed when the car reports the frunk open."))
-_add(CommandSpec("charge_lid_open", "Open AC charge port", "openings", "reported", service_id="RDO",
+_add(CommandSpec("charge_lid_open", "Open charge port", "openings", "reported", service_id="RDO",
                  build=_static(("target", "front-charge-lid")), verify=_lid("open"),
                  note="Reported to work intermittently. The result is checked against the car's reported lid state."))
-_add(CommandSpec("charge_lid_close", "Close AC charge port", "openings", "reported", service_id="RDC", command="stop",
+_add(CommandSpec("charge_lid_close", "Close charge port", "openings", "reported", service_id="RDC", command="stop",
                  build=_static(("target", "front-charge-lid")), verify=_lid("closed")))
 
 # Windows

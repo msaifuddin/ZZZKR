@@ -53,10 +53,10 @@ Send each one, watch the three-stage tracker, and check the car.
 |---|---|---|---|
 | C1 | Unlock (confirm in the dialog) | Confirmed; audit entry with your name | Passed 29/11/2026 (verified) |
 | C2 | Lock again | Confirmed | Passed 29/11/2026 |
-| C3 | Windows (single toggle) open, then close | Confirmed each time | Toggle in UI; command not yet confirmed on car |
+| C3 | Windows (single toggle) open, then close | Confirmed each time | Passed 30/11/2026 (open and close both work on the car) |
 | C4 | Release boot latch | Latch releases; car reports the boot open (lift by hand) | Passed: confirmed by the car once (shared account). An earlier 29/11/2026 try only unlocked |
 | C5 | Release frunk | Latch releases; car reports the frunk open | Passed 29/11/2026 22:15 (verified, shared account) |
-| C6 | AC charge port (single toggle) open/close | Reliable open and close | Passed 29/11/2026 (open + close both verified) |
+| C6 | Charge port (single toggle) open/close | Reliable open and close | Passed 29/11/2026 (open + close both verified) |
 | C7 | Start/stop charging while plugged in | Confirmed against charge state | Charging confirmed via overnight schedule (A9/A17); explicit start/stop command not separately tested |
 
 ## D. Sentry

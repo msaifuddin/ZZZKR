@@ -173,9 +173,9 @@ Full details, including what to do if something leaks:
 - Trips: Zeekr refuses its trip log to shared accounts, so the Trips page is
   hidden there; distance comes from the odometer instead.
 - Not offered, because they do not work on the 7X over the cloud or can not
-  be confirmed: boot close, DC charge port, panic alarm, camp/car wash/pet
-  mode, window vent position, defrost, seat heating/ventilation, powered boot
-  opening (owner accounts only).
+  be confirmed: closing the boot, the panic alarm, camp, car wash and pet
+  modes, a part-open (vent) window position, defrost, seat heating and
+  ventilation, and powered boot opening (owner accounts only).
 - Flash and horn can not be confirmed (the car does not report them).
 - In-car features (cameras, sentry clips, lock sounds) need software on the
   car and are not part of this app.

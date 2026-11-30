@@ -129,9 +129,9 @@ add("boot_open", "Release boot latch", "openings", "reported", { service_id: "RD
   note: "Unlocks the boot latch only; lift the lid by hand, and close it by hand. Confirmed when the car reports the boot open." });
 add("frunk_open", "Release frunk", "openings", "reported", { service_id: "RDU", build: fixed(["target", "hood"]), verify: openCheck("frunk"), sensitive: true,
   note: "Unlocks the frunk latch only; lift by hand, and close it firmly by hand. Confirmed when the car reports the frunk open." });
-add("charge_lid_open", "Open AC charge port", "openings", "reported", { service_id: "RDO", build: fixed(["target", "front-charge-lid"]), verify: eq(["charging", "lid"], "open"),
+add("charge_lid_open", "Open charge port", "openings", "reported", { service_id: "RDO", build: fixed(["target", "front-charge-lid"]), verify: eq(["charging", "lid"], "open"),
   note: "Reported to work intermittently. The result is checked against the car's reported lid state." });
-add("charge_lid_close", "Close AC charge port", "openings", "reported", { service_id: "RDC", command: "stop", build: fixed(["target", "front-charge-lid"]), verify: eq(["charging", "lid"], "closed") });
+add("charge_lid_close", "Close charge port", "openings", "reported", { service_id: "RDC", command: "stop", build: fixed(["target", "front-charge-lid"]), verify: eq(["charging", "lid"], "closed") });
 
 add("windows_open", "Open windows", "windows", "reported", { service_id: "RWS", build: fixed(["target", "window"]), verify: eq(["windows", "any_open"], true), sensitive: true });
 add("windows_close", "Close windows", "windows", "reported", { service_id: "RWS", command: "stop", build: fixed(["target", "window"]), verify: eq(["windows", "any_open"], false) });

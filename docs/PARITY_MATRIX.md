@@ -70,7 +70,7 @@ The app records each confirmed command per car, so the status becomes
 | Charge limit | Yes | Energy, Controls | Built, AU unverified | `getLatestSoc` (value x10) |
 | Doors, boot, frunk, charge port | Yes (3D twin) | Top-view schematic, lists | Built; charge port, boot and frunk open seen on the car | Doors, boot and frunk: `drivingSafetyStatus.*OpenStatus`. Charge port: `electricVehicleStatus.chargeLidDcAcStatus` (1 open), as the official app reads it; `chargeLidAcStatus` is ignored |
 | Lock state (central and per door) | Yes | Home, Controls | Built, AU unverified | `centralLockingStatus`, `doorLockStatus*` |
-| Windows and sunshade with position | Yes | Top view, Controls | Built, AU unverified | `winStatus*`, `winPos*`, `curtainPos` |
+| Windows and sunshade with position | Yes | Top view, Controls | Built; windows and sunshade confirmed on the car | `winStatus*`, `winPos*`, `curtainPos` |
 | Interior temperature | Yes | Home, Controls | Built, AU unverified | `climateStatus.interiorTemp` |
 | Exterior temperature | Yes (falls back to Open-Meteo) | Shown when the car reports it | Built, AU unverified | `climateStatus.exteriorTemp` if present. No weather-service fallback: an estimate is not a car reading |
 | Seat occupancy | Yes | - | Not built | Field name not identified in the community code |
@@ -103,13 +103,12 @@ The app records each confirmed command per car, so the status becomes
 | Seat heating and ventilation | Not stated | Removed | Removed | `ZAF SH/SV` payloads unconfirmed on the AU 7X and not verifiable |
 | Windows open/close | Close / Vent / Open | Single toggle (reads reported state) | Built, AU unverified | `RWS target=window` |
 | Window vent position | Yes (~8%) | Not offered | Not available | Payload not public |
-| Sunshade open/close | Yes | Single toggle (reads reported state) | Built, AU unverified | `RWS target=sunshade` |
+| Sunshade open/close | Yes | Single toggle (reads reported state) | Built, confirmed on car (30/11/2026) | `RWS target=sunshade` |
 | Frunk release | Yes | Controls, confirmation | Confirmed on car (shared account) | `RDU target=hood`. 29/11 22:15: the car reported the frunk open (`engineHoodOpenStatus`). Lift and close by hand |
 | Boot latch release | Yes (latch only) | Controls, confirmation | Confirmed on car (shared account) | `RDU target=trunk`; lid lifts by hand. Confirmed once by the car reporting `trunkOpenStatus` open (an earlier 29/11 try only unlocked) |
 | Boot powered open | No | Not offered | Not available (owner only) | `RDU_2` returns 037000 for shared accounts (zeekr-dash); ZZZKR offers only the latch release |
 | Boot close | No | Not offered | Not available | `RDL_2` accepted but ignored by the car |
-| AC charge port open/close | Open | Single toggle (reads lid state) | Built, confirmed on car | `RDO`/`RDC target=front-charge-lid`. On-car 29/11: open and close both verified against the car's reported lid state |
-| DC charge port | No | Not offered | Not available | No physical effect on the 7X |
+| Charge port open/close | Open | Single toggle (reads lid state) | Built, confirmed on car | `RDO`/`RDC target=front-charge-lid`. On-car 29/11: open and close both verified against the car's reported lid state |
 | Start/stop charging | Yes | Controls, quick action | Built, AU unverified | `RCS rcs.restart` / `rcs.terminate`; verified against charge state |
 | Charge limit | Yes | Controls slider (50-100 in 5s) | Built, AU unverified | `RCS soc=limit*10` |
 | Scheduled charging window | Yes | Controls | Built, AU unverified | `setChargingPlan` |
