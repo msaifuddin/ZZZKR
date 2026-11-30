@@ -1,0 +1,46 @@
+# Default: the app listens on localhost only. Put it behind HTTPS (the
+# optional Caddy service below, Tailscale, or your own reverse proxy) before
+# using it from your phone. See docs/DEPLOYMENT.md.
+services:
+  zzzkr:
+    build: .
+    image: zzzkr:local
+    container_name: zzzkr
+    restart: unless-stopped
+    env_file: .env
+    # Run as your own user so files in ./data stay yours. Create ./data first.
+    user: "${PUID:-1000}:${PGID:-1000}"
+    environment:
+      DATA_DIR: /data
+    volumes:
+      - ./data:/data
+      # Optional: mount the extracted app keys once; they are imported into the
+      # encrypted store on start and the file can then be removed.
+      # - ./zeekr_secrets.json:/run/secrets/zeekr_secrets.json:ro
+    ports:
+      - "127.0.0.1:8080:8080"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8080/api/health', timeout=4).status == 200 else 1)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  # HTTPS with automatic certificates. Enable with:
+  #   docker compose --profile https up -d
+  # and set ZZZKR_DOMAIN in .env to a DNS name pointing at this host.
+  caddy:
+    image: caddy:2-alpine
+    profiles: ["https"]
+    restart: unless-stopped
+    depends_on:
+      zzzkr:
+        condition: service_healthy
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      ZZZKR_DOMAIN: ${ZZZKR_DOMAIN:-zzzkr.example.com}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./caddy:/data

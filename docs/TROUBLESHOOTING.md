@@ -1,0 +1,45 @@
+# Troubleshooting
+
+First, from the `cloudflare` folder:
+
+```bash
+node scripts/setup.mjs --check     # what is done, what is missing (changes nothing)
+npx wrangler tail NAME             # the Worker's live log (no secrets are logged)
+```
+
+## Installing
+
+| Symptom | Cause and fix |
+|---|---|
+| Setup exits with code 10 | Not signed in to Cloudflare: `npx wrangler login`, then run setup again |
+| Setup exits with code 30 | R2 is not enabled on the account. Dashboard > **R2 Object Storage** > enable (Cloudflare may ask for a payment method). Or run setup with `--no-backups` |
+| Setup exits with code 20 | Cloudflare Access is not set up yet. Follow the printed steps ([INSTALL.md](INSTALL.md#cloudflare-access)), then run setup with `--access-team` and `--access-aud` |
+| "already has a DATA_KEY, but there is no local copy" | The Worker was set up before from another computer or keys folder. Copy that keys folder here, or pass `--keys-dir` to it. Setup will not replace the key, because the stored data would become unreadable |
+| "more than one Cloudflare account" | Set `CLOUDFLARE_ACCOUNT_ID` to the account to use (shown by `npx wrangler whoami`) |
+| "wrangler.jsonc is for Worker X, not Y" | You asked for a different name than the existing settings file. Use the same name, or move `wrangler.jsonc` aside |
+| Every page shows the Access sign-in, then an error | Your email is not in the Access policy, or the Access application does not include this exact address (check `workers.dev` and your own domain separately) |
+| The app says Cloudflare Access is not set up | `ACCESS_TEAM_DOMAIN` or `ACCESS_AUD` is missing or wrong: run setup with both flags again. The AUD tag is on the Access application's page |
+| HTTP error 1010 from a tool | Cloudflare blocked a script's default user agent; the bundled tools set their own, so update them with `git pull` |
+
+## Connecting the car
+
+| Symptom | Cause and fix |
+|---|---|
+| `Invalid access key (0001)` | App keys for the wrong region. Australian accounts need `EM` keys (the extraction script's default) |
+| `9300` during sign-in | Country code and keys do not match (for example keys from an EU app with `AU`) |
+| Your phone's Zeekr app keeps signing out | ZZZKR uses the same Zeekr account as your phone. Give ZZZKR its own account that the car is shared with ([INSTALL.md](INSTALL.md#1-a-second-zeekr-account)) |
+| "Cloud sign-in failed; polling is paused" | The password changed or the session was revoked. Saving the account again in **Settings > Cloud account** resumes polling |
+| `079021`, "logged in elsewhere", in the log | Another client signed in with the same Zeekr account. ZZZKR signs in again at most once every 30 minutes; if it keeps happening, the account is being used elsewhere |
+| No Trips page | Zeekr refuses its trip log to shared accounts (`079001`). Expected; distance comes from the odometer. Saving the cloud account again allows one new try |
+| `Missing keys` when extracting | The app version is newer than 1.5.5 ([APP_KEYS.md](APP_KEYS.md)) |
+
+## Using it
+
+| Symptom | Cause and fix |
+|---|---|
+| Values are old | The car only reports while it is awake. ZZZKR reads every 10 minutes when parked; press **Refresh** on Home to ask straight away. A change made in the official app shows at the next read |
+| A command says "Not confirmed" | The cloud accepted it, but the car's reported state did not change in time (asleep, poor coverage, or it really did not work). Check the car before sending it again |
+| A switch is missing on Controls | The car does not report that item's state, so it is not shown rather than guessed |
+| No alerts on the phone | Install the app first (Chrome menu > **Install app**), then **Settings > Alerts > This device > Turn on**, and allow notifications. Alerts are tied to the address: after moving to a new address, turn them on again there |
+| An alert did not arrive at night | Quiet hours hold alerts back (they are logged under **Activity > Alerts sent**) |
+| Auto Sentry does nothing | It needs a saved place of a safe kind (**Location > Add**), the car parked and locked, a known battery level above your minimum, and no recent manual Sentry change. **Settings > Automations > Last check** says why it waited |

@@ -1,0 +1,245 @@
+# ZZZKR
+
+A web app for the Zeekr 7X that runs on Cloudflare's free plan: live status,
+remote controls, charging history and costs, location, vehicle health, alerts
+to your phone and automations such as Auto Sentry, all from a browser on your
+phone or computer. It needs no computer of your own left running and no
+subscription.
+
+It works alongside the official Zeekr app (which keeps the Bluetooth key and
+the owner-only features) and adds what that app does not have: history,
+costs, alerts, automations and an app the whole household can open.
+
+| Phone | Desktop |
+|---|---|
+| ![Home on a phone](docs/screenshots/home-mobile.png) | ![Home on desktop](docs/screenshots/home-desktop.png) |
+| ![Controls on a phone](docs/screenshots/controls-mobile.png) | ![Energy and charging costs](docs/screenshots/energy-desktop.png) |
+
+Screenshots use the built-in demo with made-up data. More in
+[docs/USAGE.md](docs/USAGE.md).
+
+> **Disclaimer.** Unofficial and not affiliated with, endorsed or supported by
+> Zeekr or Geely. It uses the Zeekr cloud the official app uses, which is not a
+> public interface and can change without notice. It has been used with one
+> Australian right-hand-drive Zeekr 7X Performance on a shared (non-owner)
+> account. Other Zeekr models and regions use the same cloud and may partly
+> work, but are untested. You need app keys extracted from your own copy of
+> the Zeekr Android app; doing so may breach Zeekr's terms in your country.
+
+## What it does
+
+- **Home**: battery and range, charging, lock and openings, cabin
+  temperature, where the car is parked, tyres, quick actions, recent activity.
+  Values the car does not report are left out, never guessed.
+- **Controls**: central locking, flash, horn, Sentry, air conditioning with
+  temperature and run time, heated steering wheel, windows, sunshade, boot and
+  frunk release, charge port, start/stop charging, charge limit, charging
+  schedule, departure timer and weekly air conditioning prestart. Every
+  command shows three stages: sent, accepted, and confirmed by the car.
+- **Energy**: charging sessions with energy and cost (Australian
+  time-of-use tariffs, editable), battery and range history, distance from the
+  odometer.
+- **Location**: last reported position and saved places (home, work, ...).
+- **Health**: tyre pressures and temperatures, fluids, odometer, vehicle
+  modes.
+- **Activity**: a searchable timeline of everything the car and the app did.
+- **Alerts** to your phone (Web Push) or to a webhook (Home Assistant,
+  Node-RED): charging complete or paused, scheduled charge not started,
+  battery low, left unlocked, window open, tyre warning, arrived/left a
+  place, and more, with quiet hours.
+- **Automations** that run in the cloud even when your phone is off:
+  **Auto Sentry** (Sentry on when parked away from your safe places, off at
+  home) and **weekly air conditioning prestart**.
+- **Backups**: encrypted daily backups to Cloudflare R2 that only your offline
+  key can read, plus a download in the app.
+
+The full comparison with the official app is in
+[docs/PARITY_MATRIX.md](docs/PARITY_MATRIX.md).
+
+## What it costs
+
+Nothing on Cloudflare's free plans for one car. Measured on a live car it uses
+a few milliseconds of compute per minute, far inside the free limits. Cloudflare
+may ask for a payment method when you turn on Zero Trust (the sign-in) and R2
+(the backups); the free allowances are not charged. Backups are optional if
+you prefer not to add one for R2. A domain name of your own is optional; the
+free `workers.dev` address works.
+
+## What you need
+
+- A Cloudflare account (free).
+- A **second Zeekr account** that your car is shared with (the Zeekr cloud
+  allows one session per account, so using your own would keep signing your
+  phone out). How: [docs/INSTALL.md](docs/INSTALL.md#1-a-second-zeekr-account).
+- The **six app keys** from your own copy of the Zeekr Android app (version
+  1.5.5), extracted once with a script: [docs/APP_KEYS.md](docs/APP_KEYS.md).
+- A computer with Node.js 22.12+ and git for the install (macOS, Linux or
+  Windows). After that, nothing of yours needs to stay on.
+
+## Install
+
+Pick one. All three end in the same place.
+
+**1. Ask an AI coding agent to do it.** Open this repository in an agent that
+can run commands on your computer (for example Claude Code, Codex, Cursor or
+Gemini CLI) and say:
+
+> Install ZZZKR on my Cloudflare account by following AGENTS.md.
+
+The agent follows [AGENTS.md](AGENTS.md): it checks your tools, runs the setup
+script, and stops to ask you whenever you have to act yourself (signing in to
+Cloudflare, setting up the sign-in page, entering your Zeekr details). It never
+needs your passwords: you type those into the Cloudflare and ZZZKR pages
+yourself.
+
+**2. Run the setup script yourself.**
+
+```bash
+git clone https://github.com/msaifuddin/ZZZKR.git zzzkr
+cd zzzkr/cloudflare
+npm install --include=dev
+npx wrangler login
+node scripts/setup.mjs
+```
+
+The script creates everything, then prints the one manual step (Cloudflare
+Access) and the command to finish. Details:
+[docs/INSTALL.md](docs/INSTALL.md#with-the-setup-script).
+
+**3. Do every step by hand**, with no script:
+[docs/INSTALL.md](docs/INSTALL.md#by-hand).
+
+Then open the app, sign in, and enter your Zeekr account and app keys in
+**Settings > Cloud account**. Work through
+[docs/VALIDATION_CHECKLIST.md](docs/VALIDATION_CHECKLIST.md) next to the car to
+see what works on yours.
+
+## Everyday use
+
+| To | Do |
+|---|---|
+| Install on your phone | Open the address in Chrome on Android > menu > **Install app** |
+| Get alerts on your phone | **Settings > Alerts > This device > Turn on** |
+| Lock, air conditioning, charging | **Controls**, or the quick actions on Home |
+| See what a command did | The command tracker at the bottom, or **Activity > Command audit** |
+| Charging history and costs | **Energy**; set your tariff in **Settings > Tariffs** |
+| Turn on Auto Sentry | Save a Home place (**Location > Add**), then **Settings > Automations** |
+| Download a backup | **Settings > Data and privacy > Download backup** |
+| Let someone else use it | Add their email to the Cloudflare Access policy |
+
+More: [docs/USAGE.md](docs/USAGE.md).
+
+## Security in short
+
+- Nobody reaches the app without passing **Cloudflare Access** first (email
+  code, Google, GitHub, ... as you choose), and the app checks Access's signed
+  token itself as well.
+- Your Zeekr password and app keys are stored **encrypted** with a key
+  (`DATA_KEY`) that lives only in Cloudflare's secret store and in your own
+  keys folder.
+- The daily R2 backups are encrypted so that only the private key on your
+  computer can read them. A backup you download in the app is different: its
+  history and places are readable (the Zeekr account and keys inside stay
+  encrypted), so keep that file private.
+- No analytics, no third-party scripts. Map tiles come from OpenStreetMap
+  through the app.
+
+Full details, including what to do if something leaks:
+[SECURITY.md](SECURITY.md).
+
+## Backup, restore, update, uninstall
+
+- **Backup and restore**: [docs/BACKUP_RESTORE.md](docs/BACKUP_RESTORE.md).
+- **Update**: `git pull`, then `cd cloudflare && npm install --include=dev && node scripts/setup.mjs`
+  (it only does what is missing and redeploys). See
+  [docs/INSTALL.md](docs/INSTALL.md#update).
+- **Uninstall**: [docs/INSTALL.md](docs/INSTALL.md#uninstall).
+- **Problems**: [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md).
+
+## Compatibility
+
+| | Status |
+|---|---|
+| Zeekr 7X, Australia, shared account | Used daily; see the validation checklist for each feature |
+| Zeekr 7X, other SEA countries | May work (same cloud gateway), untested |
+| Other Zeekr models | May partly work; field meanings and commands assume the 7X |
+| EU or China accounts | Untested; different gateways and app versions |
+| Owner account | Works, but signs your phone app out each time ZZZKR signs in |
+| Android (Chrome) | App install and phone alerts |
+| iPhone (Safari) | The web app works; phone alerts need the app added to the Home Screen (untested) |
+
+## Known limitations
+
+- Trips: Zeekr refuses its trip log to shared accounts, so the Trips page is
+  hidden there; distance comes from the odometer instead.
+- Not offered, because they do not work on the 7X over the cloud or can not
+  be confirmed: boot close, DC charge port, panic alarm, camp/car wash/pet
+  mode, window vent position, defrost, seat heating/ventilation, powered boot
+  opening (owner accounts only).
+- Flash and horn can not be confirmed (the car does not report them).
+- In-car features (cameras, sentry clips, lock sounds) need software on the
+  car and are not part of this app.
+- It is not known whether status reads wake the car, so polling is
+  conservative (10 minutes when parked).
+
+## Other ways to run it
+
+The same app also runs as a Python server in Docker on your own hardware, with
+its own logins and household roles: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)
+and [docs/SETUP_LIVE.md](docs/SETUP_LIVE.md). It also has a demo mode with a
+simulated car.
+
+## How it works
+
+The Cloudflare Worker serves the web app and an API. One Durable Object (with
+its own SQLite database) holds your car's data, polls the Zeekr cloud on a
+timer, runs alerts and automations, and writes the daily backup to R2. The
+Zeekr cloud client is a TypeScript port of
+[zeekr_ev_api](https://github.com/Fryyyyy/zeekr_ev_api), checked byte for byte
+against it. Technical notes: [cloudflare/README.md](cloudflare/README.md) and
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+```
+backend/     Python server (Docker version) and its tests
+frontend/    the web app (Svelte 5 + TypeScript PWA), shared by both versions
+cloudflare/  the Cloudflare Worker version, setup and restore tools
+scripts/     app-key extraction and Docker helpers
+docs/        install, usage, backup, troubleshooting, parity matrix, checklist
+```
+
+## Tests
+
+From the repository folder:
+
+```bash
+(cd backend && python3.12 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt && .venv/bin/python -m pytest)
+(cd frontend && npm install --include=dev && npm test && npm run check)
+(cd cloudflare && npm install --include=dev && npm run check && npm test)
+```
+
+The Cloudflare tests check request signing against `zeekr_ev_api` byte for
+byte, Web Push encryption and Sydney time across daylight saving, and replay
+the calls the Python tests make to confirm both versions give the same
+results (that part runs once you have recorded those calls; see
+[cloudflare/README.md](cloudflare/README.md)).
+No test talks to the real Zeekr cloud.
+
+## Credits
+
+- [zeekr_ev_api](https://github.com/Fryyyyy/zeekr_ev_api) (MIT): the Zeekr
+  cloud client this project ports.
+- [zeekr-dash](https://github.com/billsegall/zeekr-dash) (BSD-2-Clause): remote
+  command payloads and Australian 7X findings.
+- [zeekr_homeassistant](https://github.com/Fryyyyy/zeekr_homeassistant) (MIT):
+  field meanings.
+- [wysie/zeekr_key_extractor](https://github.com/wysie/zeekr_key_extractor)
+  (MIT): app-key extraction, downloaded at install time, not redistributed.
+- Map data © [OpenStreetMap](https://www.openstreetmap.org/copyright)
+  contributors, shown with [Leaflet](https://leafletjs.com).
+
+Full notices: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). MyZeekr was
+used as a feature reference only.
+
+## Licence
+
+MIT, see [LICENSE](LICENSE).

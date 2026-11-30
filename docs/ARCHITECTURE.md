@@ -1,0 +1,125 @@
+# Architecture
+
+```
+Browser / installed PWA (Svelte 5, TypeScript)
+   |  HTTPS, session cookie + CSRF header
+   v
+FastAPI app  ------------------------------------------------------------
+   |  api/          routes: auth, vehicle, commands, history, settings
+   |  service.py    poller, state cache, command executor + verification
+   |  normalize.py  raw cloud payload -> normalised state (None = not reported)
+   |  events.py     state diffs -> activity events (geofence, locks, charging)
+   |  analytics.py  charge sessions, costs, trips, trends, retention
+   |  notify.py     alert rules, quiet hours, dedupe; Web Push / webhook
+   |  db.py         SQLite + forward-only migrations
+   |  crypto.py     Fernet encryption of secrets at rest
+   v
+adapters/ (one interface: VehicleAdapter)
+   |-- zeekr_cloud.py  zeekr_ev_api (SEA gateway, AU account)
+   '-- demo.py         simulated 7X, same raw payload shapes, own DB file
+```
+
+## Cloudflare version
+
+`cloudflare/` is the same backend ported to TypeScript for Cloudflare's free
+plan; the frontend is shared. Differences from the diagram above:
+
+```
+Browser -> Cloudflare Access -> Worker (checks the Access JWT, static files, map tiles)
+                                  |  verified email in a header only the Worker sets
+                                  v
+                       Durable Object "Car": SQLite (same schema), routes, poller,
+                       commands, automations, notifications, nightly backup -> R2
+```
+
+- The poller is the Durable Object's alarm instead of a thread. State the
+  thread kept in memory lives in a `runtime` table, and command verification is
+  a state machine on the command row, because the object can be evicted
+  between alarms.
+- Sign-in is Cloudflare Access only: no ZZZKR login, passwords, sessions,
+  two-step codes or users list. Whoever passes Access is the owner; changing
+  requests must carry a same-origin `Sec-Fetch-Site`/`Origin` header.
+- Secrets are AES-256-GCM with a key held as a Worker Secret, not in the data.
+- The daily R2 backups are encrypted with an RSA public key; only the offline
+  private key can read them. A backup downloaded in the app is plain JSON
+  (history readable, secrets still encrypted with `DATA_KEY`).
+- A parity test replays the Python test suite's calls to the ported functions.
+
+## Decision: new backend, reuse the cloud client
+
+zeekr-dash (BSD-2) was the starting point. It works on an Australian 7X and
+its command table is the best tested source. It is a single Flask file with a
+JSON user store and a 1,800-line static HTML page, with no persistence of
+history, no command verification and no tests for the control paths. Extending
+it to the scope here (history, analytics, roles, CSRF, verification, demo
+mode, PWA) would have meant rewriting most of it anyway, so this project:
+
+- reuses `zeekr_ev_api` (MIT) unchanged as a dependency, behind an adapter;
+- adapts zeekr-dash's command payloads and known-broken list into
+  `commands.py` (with attribution, see THIRD_PARTY_NOTICES.md);
+- writes the server, storage and UI from scratch.
+
+## Data model
+
+| Table | Purpose |
+|---|---|
+| `vehicles` | Model metadata, encrypted VIN, keyed hash for lookup and last 4 shown |
+| `latest_state` | Normalised state + raw payloads, so a restart keeps the last known state |
+| `telemetry` | One row per new car report (when the report has a car timestamp, an unchanged report is stored again at most every 30 minutes; without one, every read is stored); trends and exports |
+| `events` | Activity timeline (car, places, commands, system) |
+| `commands` | Audit: who, what, when, accepted, verified, message |
+| `charge_sessions` | Built from polls; energy/cost estimates, manual overrides |
+| `trips` | Cloud journey log (preferred) and sampled fallback |
+| `places` | Home/work/favourites with radius; private flag |
+| `notification_rules`, `notification_log` | Alert configuration and audit |
+| `capabilities` | Per-car record of which commands have been confirmed |
+| `users`, `sessions`, `settings`, `secrets`, `push_subscriptions` | |
+
+## Vehicle images and Journey Log availability
+
+The cloud adapter resolves supported series codes, including `appModelCode`,
+when the vehicle list omits the model name. The vehicle state API exposes the
+stored model. `frontend/src/components/CarHero.svelte`
+shows one bundled picture, a white 7X Performance, on Home and sign-in. The app
+targets the Australian right-hand-drive 7X only: `normalize.SIDE_MAP` maps the
+car's driver fields to the front-right corner and there is no drive-side
+setting.
+
+The state API returns `trips_available`: true only after a successful Journey
+Log read and false while Zeekr refuses it (`079001`). The app hides Trips (and
+the trips export) unless it is true. The local tracker still records observed
+driving and parking transitions as sampled trips.
+
+## Honesty rules in code
+
+- `normalize.py` returns `None` for values the car does not report (a few are
+  inferred from other readings, e.g. plugged in while charging); the UI leaves such
+  values out (or shows "--" where a layout needs a placeholder), never a default.
+- Every section carries `reported_at` (car time) and `fetched_at` (server
+  time). Freshness: fresh <= 15 min, aging <= 6 h, stale after that. The API's
+  `freshness` field is also never "fresh" if the server has not reached the
+  cloud for 3 hours; the app's age labels are worked out from the timestamps.
+- A command is **verified** only when a later report matches the expected
+  state and is newer than the request (2 seconds of clock difference allowed) (or the value changed from not matching
+  to matching). For the charging schedule, departure timer, charge limit and
+  Sentry, a fresh read that matches is enough (those reads carry no usable car
+  timestamp). Otherwise it ends as `not_verified` with a clear message.
+- Commands with no observable state (flash, horn) end as `done`,
+  shown as "Sent - the car does not report this action".
+
+## Security
+
+- Local users with scrypt hashes; roles admin / operator / viewer; optional
+  per-user location hiding.
+- Server-side sessions (random token, hashed in DB), absolute and idle expiry,
+  revocation on password change, `HttpOnly; SameSite=Strict` cookie, `Secure`
+  when `COOKIE_SECURE=true`.
+- CSRF token required on every signed-in request that changes something (first-run setup and sign-in create the session, so they have none yet).
+- Rate limits: sign-in per IP and per email, commands per user, refresh per user.
+- Sensitive commands require an explicit `confirm` flag server-side.
+- Strict CSP, no third-party scripts, map tiles proxied by the server.
+- Logs pass through a redaction filter (tokens, passwords, VINs, coordinates);
+  the `zeekr_ev_api` logger is pinned to WARNING because its DEBUG output
+  includes auth headers.
+- Exports leave out coordinates unless asked; diagnostics show field names
+  and types only.

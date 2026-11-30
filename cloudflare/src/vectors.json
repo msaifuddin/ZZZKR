@@ -1,0 +1,84 @@
+{
+ "aes": {
+  "key": "0123456789abcdef0123456789abcdef",
+  "iv": "fedcba9876543210",
+  "plain": "TESTVIN0000000001",
+  "expected": "uqHNSn2UiZiODYoIOv54IJPrMQeVnXGNp5pSAkU9C3Q="
+ },
+ "hmac_post": {
+  "method": "POST",
+  "url": "https://example.test/zeekr-cuc-idaas-sea/auth/checkUserV2?b=2&A=1",
+  "body": "{\"email\": \"a@b.c\", \"checkType\": \"1\"}",
+  "date": "Sun, 29 Nov 2026 05:00:00 GMT",
+  "access": "ACCESSKEY",
+  "secret": "SECRETKEY",
+  "sig": "Ffcb1goynEq8dLWD6A37XSMD8podzxIwDA5zYMvajnY=",
+  "digest": "WsyM1ct6oOCymxB2bhcNMD8tA8MRDb4C78T1eDZPnlw="
+ },
+ "hmac_get": {
+  "method": "GET",
+  "url": "https://example.test/overseas-app/region/url",
+  "body": "",
+  "date": "Sun, 29 Nov 2026 05:00:00 GMT",
+  "access": "ACCESSKEY",
+  "secret": "SECRETKEY",
+  "sig": "48MXj5j43HVqyjtGffXhd9nRx5RyorhkLKX7WoZRr2o=",
+  "digest": "WsyM1ct6oOCymxB2bhcNMD8tA8MRDb4C78T1eDZPnlw="
+ },
+ "app_get": {
+  "method": "GET",
+  "url": "https://sea.test/ms-vehicle-status/api/v1.0/vehicle/status/latest?latest=false&target=new",
+  "headers": {
+   "user-agent": "okhttp/4.12.0",
+   "Accept-Encoding": "gzip",
+   "Accept": "*/*",
+   "Connection": "keep-alive",
+   "ACCEPT-LANGUAGE": "en-AU",
+   "AppId": "ONEX97FB91F061405",
+   "authorization": "Bearer-TEST",
+   "Content-Type": "application/json; charset=UTF-8",
+   "X-API-SIGNATURE-VERSION": "2.0",
+   "X-APP-ID": "ZEEKRCNCH001M0001",
+   "x-app-os-version": "",
+   "x-device-id": "dev-123",
+   "x-p": "Android",
+   "X-PLATFORM": "APP",
+   "X-PROJECT-ID": "ZEEKR_SEA",
+   "X-VIN": "ENCVIN==",
+   "X-API-SIGNATURE-NONCE": "nonce-1",
+   "X-TIMESTAMP": "1795900000000",
+   "X-SIGNATURE": "flbx5yO7GJWAi91856UYNdCDVI2EdXbKWTFX2QOdrpU="
+  },
+  "body": "",
+  "secret": "PRODSECRET",
+  "sig": "flbx5yO7GJWAi91856UYNdCDVI2EdXbKWTFX2QOdrpU="
+ },
+ "app_post": {
+  "method": "POST",
+  "url": "https://sea.test/ms-user-auth/v1.0/auth/login",
+  "headers": {
+   "user-agent": "okhttp/4.12.0",
+   "Accept-Encoding": "gzip",
+   "Accept": "*/*",
+   "Connection": "keep-alive",
+   "ACCEPT-LANGUAGE": "en-AU",
+   "AppId": "ONEX97FB91F061405",
+   "authorization": "Bearer-TEST",
+   "Content-Type": "application/json; charset=UTF-8",
+   "X-API-SIGNATURE-VERSION": "2.0",
+   "X-APP-ID": "ZEEKRCNCH001M0001",
+   "x-app-os-version": "",
+   "x-device-id": "dev-123",
+   "x-p": "Android",
+   "X-PLATFORM": "APP",
+   "X-PROJECT-ID": "ZEEKR_SEA",
+   "X-API-SIGNATURE-NONCE": "nonce-1",
+   "X-TIMESTAMP": "1795900000000",
+   "Content-Length": "48",
+   "X-SIGNATURE": "ul+bVI5oh9zjbg4kmKD+FxoWQkinoq2vReIfpCuiKbk="
+  },
+  "body": "{\"identifier\":\"tsp\",\"identityType\":10,\"a\":[1,2]}",
+  "secret": "PRODSECRET",
+  "sig": "ul+bVI5oh9zjbg4kmKD+FxoWQkinoq2vReIfpCuiKbk="
+ }
+}

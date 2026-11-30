@@ -1,0 +1,42 @@
+.env
+data/
+*.sqlite3
+*.sqlite3-*
+zeekr_secrets.json
+*.apk
+backend/.venv/
+__pycache__/
+.pytest_cache/
+frontend/node_modules/
+frontend/dist/
+.DS_Store
+data-live/
+*.xapk
+*.apkm
+*.zip
+*.working.json
+backups/
+caddy/
+*.tar.gz
+
+# Reverse-engineering notes on the owner's own Zeekr app (interoperability); not for publication
+docs/research/
+
+# Private: maintainer log, local setup notes, local Worker settings, keys
+docs/HANDOFF.md
+docs/SETUP_SIMPLE.md
+cloudflare/wrangler.jsonc
+cloudflare/wrangler.*.jsonc
+!cloudflare/wrangler.example.jsonc
+*.private.*
+*.pem
+zzzkr-keys/
+.dev.vars
+# Decrypted or downloaded backups hold readable history
+backup.json
+*.backup.json
+zzzkr-backup-*.json
+.restore-tmp/
+cloudflare/.setup.lock
+zeekr-app-keys.json
+*app-keys*.json

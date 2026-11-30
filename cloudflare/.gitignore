@@ -1,0 +1,4 @@
+node_modules
+.wrangler
+*.private.json
+.dev.vars

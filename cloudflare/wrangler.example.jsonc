@@ -1,0 +1,22 @@
+// Template for wrangler.jsonc. `node scripts/setup.mjs` copies it to wrangler.jsonc
+// (which is not committed) and fills in your Worker name, backup bucket and,
+// optionally, your own domain. Edit wrangler.jsonc, not this file.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "zzzkr",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-20",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": { "enabled": true },
+  "assets": {
+    "directory": "../frontend/dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*", "/tiles/*", "/internal/*"]
+  },
+  "durable_objects": { "bindings": [{ "name": "CAR", "class_name": "Car" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Car"] }],
+  "r2_buckets": [{ "binding": "BACKUPS", "bucket_name": "zzzkr-backups" }]
+}
