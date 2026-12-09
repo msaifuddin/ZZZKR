@@ -1,6 +1,7 @@
 <script lang="ts">
   import Icon from '../components/Icon.svelte';
   import Fresh from '../components/Fresh.svelte';
+  import Logo from '../components/Logo.svelte';
   import CarHero from '../components/CarHero.svelte';
   import CarTop from '../components/CarTop.svelte';
   import MapView from '../components/MapView.svelte';
@@ -87,7 +88,7 @@
 
 {#if !app.vehicles.length}
   <div class="card pad-l onboard">
-    <div class="ob-ic"><Icon name="car" size={28} /></div>
+    <Logo size={60} />
     <h1 class="h2">No car connected yet</h1>
     {#if app.me?.is_admin}
       <p class="muted">Connect the Zeekr account your car is shared with. The steps are in docs/SETUP_LIVE.md.</p>
@@ -239,7 +240,6 @@
 <style>
   .onboard { max-width: 520px; margin: 8vh auto; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 10px; }
   .onboard p { margin: 0 0 8px; }
-  .ob-ic { width: 60px; height: 60px; border-radius: 18px; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; }
   .top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 14px; }
   .top > div { min-width: 0; }
   .sub { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 14px; margin-top: 2px; }

@@ -37,6 +37,23 @@ ERROR_HINTS = {
 }
 
 
+
+# Since December 2026 Zeekr refuses sign-in (auth/checkUserV2, code 1001) when these two
+# headers carry the emulator values that zeekr_ev_api 0.1.15 sends. Same values as
+# zeekr_ev_api PR #49. The library reads const.DEFAULT_HEADERS on every request, so
+# updating that dict in place is enough.
+ACCEPTED_LOGIN_HEADERS = {
+    "device-name": "SM-A525F",
+    "user-agent": "Device/samsungAppName/com.zeekr.overseasAppVersion/3.0.6Platform/androidOSVersion/14Ditto/true",
+}
+
+
+def _use_accepted_login_headers() -> None:
+    from zeekr_ev_api import const
+
+    const.DEFAULT_HEADERS.update(ACCEPTED_LOGIN_HEADERS)
+
+
 class ZeekrCloudAdapter:
     name = "zeekr-cloud"
     synthetic = False
@@ -60,6 +77,8 @@ class ZeekrCloudAdapter:
 
     def _build(self):
         from zeekr_ev_api import ZeekrClient  # imported lazily so demo mode never needs it
+
+        _use_accepted_login_headers()
 
         creds = self.store.get("zeekr_credentials") or {}
         app = self.store.get("zeekr_app_secrets") or {}

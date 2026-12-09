@@ -203,3 +203,15 @@ def test_no_vehicle_found_is_rechecked_every_15_minutes_not_every_loop(tmp_path,
     h.ctx.service.tick(t0 + 901)
     assert len(calls) == 2
     h.close()
+
+
+def test_login_headers_avoid_refused_emulator_values():
+    # Zeekr refuses sign-in (checkUserV2, code 1001) for the emulator fingerprint since December 2026.
+    from zeekr_ev_api import const
+
+    from app.adapters.zeekr_cloud import ACCEPTED_LOGIN_HEADERS, _use_accepted_login_headers
+
+    _use_accepted_login_headers()
+    assert const.DEFAULT_HEADERS["device-name"] == ACCEPTED_LOGIN_HEADERS["device-name"] == "SM-A525F"
+    assert "sdk_gphone64_x86_64" not in str(const.DEFAULT_HEADERS)
+    assert "com.zeekr.global" not in const.DEFAULT_HEADERS["user-agent"]

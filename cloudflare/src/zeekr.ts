@@ -102,14 +102,16 @@ export async function appSignature(method: string, url: string, headers: Record<
 }
 
 // ---------------------------------------------------------------- client
+// device-name and user-agent: Zeekr refuses the emulator values at checkUserV2 (code 1001) since Dec 2026;
+// these match zeekr_ev_api PR #49.
 export const DEFAULT_HEADERS: Record<string, string> = {
   "accept-encoding": "gzip", "accept-language": "en-AU", "app-authorization": "1003",
   "app-code": "32816dbd-ff17-47b7-e250-5dae7d9f8cd4", "appcode": "eu-app", "appid": "TSP", "appsecret": "zeekr_tis",
   "appversion": "1.4.1", "call-source": "android", "client-id": "1JwLroFkFFIpgFGdTRrm4_nzkkwDkfHj7RxJQb7J8tc",
-  "Content-Type": "application/json; charset=UTF-8", "country": "AU", "device-name": "sdk_gphone64_x86_64",
+  "Content-Type": "application/json; charset=UTF-8", "country": "AU", "device-name": "SM-A525F",
   "device-type": "app", "language": "en", "msgappid": "11002", "msgclientid": "1003", "registcountry": "AU",
   "tmp-tenant-code": "3300743799505195008",
-  "user-agent": "Device/GoogleAppName/com.zeekr.globalAppVersion/1.4.1Platform/androidOSVersion/16Ditto/true",
+  "user-agent": "Device/samsungAppName/com.zeekr.overseasAppVersion/3.0.6Platform/androidOSVersion/14Ditto/true",
 };
 const LOGGED_IN_HEADERS: Record<string, string> = {
   "Accept-Encoding": "gzip", "ACCEPT-LANGUAGE": "en-AU", "AppId": "ONEX97FB91F061405", "authorization": "",

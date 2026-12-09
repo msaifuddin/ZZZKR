@@ -72,7 +72,9 @@ The Cloudflare version (`cloudflare/src/zeekr.ts`) is a TypeScript port of the
 request signing (HMAC and app signature), VIN and password encryption, sign-in
 sequence and endpoint calls of zeekr_ev_api 0.1.15
 (https://github.com/Fryyyyy/zeekr_ev_api). The Python server uses the library
-unmodified.
+unmodified, except that it sets two sign-in header values (`device-name` and
+`user-agent`) at runtime to the ones from zeekr_ev_api pull request #49, which
+Zeekr accepts since December 2026. The Cloudflare version uses the same values.
 
 ```
 MIT License
@@ -102,7 +104,7 @@ SOFTWARE.
 
 | Package | Licence | Use |
 |---|---|---|
-| zeekr_ev_api (Fryyyyy) | MIT | Zeekr cloud client (runtime dependency, unmodified). The Cloudflare version ports its request signing and client calls to TypeScript (`cloudflare/src/zeekr.ts`) |
+| zeekr_ev_api (Fryyyyy) | MIT | Zeekr cloud client (runtime dependency, unmodified; two sign-in header values set at runtime, from its PR #49). The Cloudflare version ports its request signing and client calls to TypeScript (`cloudflare/src/zeekr.ts`) |
 | FastAPI, Starlette, Pydantic | MIT | Web framework |
 | Uvicorn | BSD-3-Clause | ASGI server |
 | cryptography | Apache-2.0 / BSD-3-Clause | Encryption at rest, VAPID keys |

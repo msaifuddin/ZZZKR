@@ -68,7 +68,7 @@
         <button class="btn primary" onclick={() => location.reload()}>Try again</button>
       </div>
     {:else}
-      <div class="logo-pulse"><Icon name="car" size={34} /></div>
+      <div class="logo-pulse"><Logo size={64} /></div>
     {/if}
   </div>
 {:else}
@@ -141,7 +141,7 @@
 
 <style>
   .boot { min-height: 100dvh; display: grid; place-items: center; padding: 20px; }
-  .logo-pulse { width: 64px; height: 64px; border-radius: 20px; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; animation: lp 1.4s ease-in-out infinite; }
+  .logo-pulse { animation: lp 1.4s ease-in-out infinite; }
   @keyframes lp { 50% { transform: scale(0.94); opacity: 0.6; } }
   .shell { min-height: 100dvh; }
   .side { display: none; }

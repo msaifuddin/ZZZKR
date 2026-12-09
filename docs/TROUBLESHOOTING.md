@@ -26,6 +26,7 @@ npx wrangler tail NAME             # the Worker's live log (no secrets are logge
 | Symptom | Cause and fix |
 |---|---|
 | `Invalid access key (0001)` | App keys for the wrong region. Australian accounts need `EM` keys (the extraction script's default) |
+| `User check failed` (code `1001`) at sign-in | Since December 2026 Zeekr refuses sign-ins that identify as an Android emulator. Update ZZZKR (`git pull`, then redeploy or rebuild); versions from 9 December 2026 send accepted values. Sessions that were already signed in keep working until Zeekr ends them |
 | `9300` during sign-in | Country code and keys do not match (for example keys from an EU app with `AU`) |
 | Your phone's Zeekr app keeps signing out | ZZZKR uses the same Zeekr account as your phone. Give ZZZKR its own account that the car is shared with ([INSTALL.md](INSTALL.md#1-a-second-zeekr-account)) |
 | "Cloud sign-in failed; polling is paused" | The password changed or the session was revoked. Saving the account again in **Settings > Cloud account** resumes polling |
