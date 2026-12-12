@@ -177,6 +177,7 @@ export class VehicleService {
     const payloads: Dict = {}, fetched: Dict = {};
     for (const [k, v] of Object.entries(raw)) { payloads[k] = (v as Dict).data; fetched[k] = (v as Dict).fetched_at; }
     const next = normalise(payloads, fetched);
+    this.automations?.observePosition(vid, next);
     // When this server last saw the car charging (by fetch time; works with unknown SoC or old report times).
     // Time of the status read that says "charging" (not an older cached charging-details read).
     if (next.sections.charging.state === "charging" && fetched.status) this.db.setSetting(`charging_seen:${vid}`, { at: fetched.status });
@@ -228,7 +229,12 @@ export class VehicleService {
     const st = this.state.get(vid);
     if (!st) return Number(p.active_s);
     const s = st.sections;
+    const enabled = this.automations?.config().enabled;
     if (s.driving.state === "driving") return Number(p.driving_s);
+    // Just parked with Auto Sentry on: read a little more often so it arms soon after its wait.
+    // (The car itself only reports about once a minute, so faster reads would only repeat it.)
+    if (enabled && s.driving.state === "parked" && now() - (this.rt.parked_at[String(vid)] || 0) < 180
+        && s.modes.sentry !== true) return Math.min(30, Number(p.active_s));
     if (s.climate.ac_on) return Number(p.active_s);
     if (s.charging.state === "charging") return Number(p.charging_s);
     const parkedAt = this.rt.parked_at[String(vid)];
@@ -290,7 +296,17 @@ export class VehicleService {
         const statusDue = eps.includes("status");
         const stop = await this.lock(vid).run(async () => {
           try {
+            const before = this.state.get(vid)?.sections.driving.state;
             const errs = await this.poll(vid, eps);
+            // Refresh the mode on arrival. A cached "on" can be from the previous stop.
+            const sections = this.state.get(vid)?.sections;
+            const arrived = before === "driving" && sections?.driving.state === "parked";
+            const departed = before !== "driving" && sections?.driving.state === "driving" && sections.modes.sentry === true;
+            if (statusDue && (arrived || departed) && this.automations?.config().enabled && !eps.includes("modes")
+                && !due["fail:modes"]) {
+              Object.assign(errs, await this.poll(vid, ["modes"]));
+              eps.push("modes");
+            }
             this.onSuccess();
             if (statusDue) due.status = t + this.intervalFor(vid);
             if (eps.includes("limit")) {
@@ -446,6 +462,7 @@ export class VehicleService {
     if (this.automations) {
       try { await this.automations.evaluate(vid, t); } catch (e) { console.error("automation evaluation failed", e); }
       try { await this.automations.pre.evaluate(vid, t); } catch (e) { console.error("pre-conditioning evaluation failed", e); }
+      try { this.automations.checkQuiet(vid, t); } catch (e) { console.error("sentry reminder check failed", e); }
     }
     const s = st.sections;
     const since = (this.rt.cond_since[String(vid)] ??= {});

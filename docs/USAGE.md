@@ -120,12 +120,48 @@ place (Location > Add, for example Home). Safeguards:
 
 - a margin outside each place where nothing changes, so parking at the edge
   does not flip it;
-- a short wait after parking;
+- a wait after parking (2 minutes by default). Keep it at 2 minutes or more:
+  in traffic the car can send a single "parked, speed 0, locked" report (it
+  locks itself while driving), and with no wait Auto Sentry would try to arm
+  at a red light;
 - no arming below a battery minimum, or while the battery level is not
   reported;
 - if you change Sentry yourself, it leaves that stop alone (until the car
   drives somewhere else, or for the time you set);
-- if the car does not confirm, it retries less and less often and tells you.
+- it only acts on a car report at most 5 minutes old;
+- if the car does not confirm, it retries after 1 minute, then 5 minutes,
+  then gives up for that stop, and tells you.
+
+### No mobile signal (underground car parks)
+
+Every remote command goes from the app through Zeekr's servers to the car over
+its mobile data connection. With no signal (for example a basement car park)
+the car can not receive "Sentry on" and usually can not report that it parked,
+so **Auto Sentry can not arm it there**. Nothing on the app side can change
+that.
+
+Instead you get a reminder: if the car's last report shows it driving, or
+parked and locked, away from your safe places with Sentry off, and then no new
+report arrives for 5 minutes, ZZZKR sends **"Sentry not on"** (once per stop,
+also during quiet hours). Your phone shows it when it is back in signal. Turn
+Sentry on in the car before you walk away if you park somewhere without
+signal. The reminder uses only the status reads ZZZKR already makes, no extra
+requests to Zeekr. Turn it off in **Settings > Alerts** ("Sentry not on: car
+stopped reporting away from safe places"). Cloudflare version only.
+
+### Timing (Cloudflare version)
+
+With Auto Sentry on, ZZZKR reads the Sentry state again when the car arrives
+and reads the car every 30 seconds for the first 3 minutes after parking (the
+car itself reports about once a minute), so Sentry arms soon after the wait.
+
+If GPS drops out (for example under a roof) but the car still has mobile data,
+it can still arm using a trusted position from the last five minutes, held in
+memory. It needs a car report from the last 90 seconds and a valid odometer,
+and that position must be farther from every safe place than the margin plus
+the distance driven since plus 1.1 km (odometer rounding and GPS error). A
+position in or near a safe place blocks this. It never turns Sentry off on
+such a guessed position. A Worker restart forgets the stored position.
 
 ## Settings
 

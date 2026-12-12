@@ -20,6 +20,7 @@ export const RULES: Record<string, Dict> = {
   left_unlocked: { label: "Left unlocked while parked", group: "Security", events: [], enabled: true, cooldown: 120, params: { minutes: 10 } },
   window_open_parked: { label: "Window open while parked", group: "Security", events: [], enabled: true, cooldown: 180, params: { minutes: 10 } },
   auto_sentry: { label: "Auto Sentry armed or turned off", group: "Security", events: [], enabled: true, cooldown: 30 },
+  sentry_unconfirmed: { label: "Sentry not on: car stopped reporting away from safe places", group: "Security", events: [], enabled: true, cooldown: 720, bypass_quiet: true },
   sentry_changed: { label: "Sentry switched on/off", group: "Security", events: ["sentry_on", "sentry_off"], enabled: false, cooldown: 5 },
   place_arrived: { label: "Arrived at a saved place", group: "Location", events: ["place_arrived"], enabled: true, cooldown: 15, params: { kinds: ["home"] } },
   place_left: { label: "Left a saved place", group: "Location", events: ["place_left"], enabled: false, cooldown: 15, params: { kinds: ["home"] } },

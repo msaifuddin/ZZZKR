@@ -63,7 +63,9 @@ Screenshots use the built-in demo with made-up data. More in
   place, and more, with quiet hours.
 - **Automations** that run in the cloud even when your phone is off:
   **Auto Sentry** (Sentry on when parked away from your safe places, off at
-  home) and **weekly air conditioning prestart**.
+  home, and a reminder when the car loses signal before Sentry is on, for
+  example in an underground car park) and **weekly air conditioning
+  prestart**.
 - **Backups**: encrypted daily backups to Cloudflare R2 that only your offline
   key can read, plus a download in the app.
 
