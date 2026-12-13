@@ -17,7 +17,7 @@ import { Database, DATA_TABLES } from "./db";
 import { Notifier } from "./notify";
 import { App } from "./routes";
 import { VehicleService } from "./service";
-import { b64, enc, now, timingSafeEqualStr, unb64 } from "./util";
+import { b64, enc, HttpError, now, timingSafeEqualStr, unb64 } from "./util";
 
 export interface Env {
   CAR: DurableObjectNamespace<Car>;
@@ -153,6 +153,7 @@ export class Car extends DurableObject<Env> {
       this.svc.automations = new Automations(this.svc);
       this.svc.requestWake = (at) => { this.wantWake = Math.min(this.wantWake, at); };
       this.app = new App(this.db, this.store, this.notifier, this.svc);
+      if (env.BACKUPS && env.BACKUP_PUBLIC_KEY) this.app.backupNow = () => this.backupNow();
       if ((await ctx.storage.getAlarm()) === null) await ctx.storage.setAlarm(Date.now() + 5000);
     });
   }
@@ -179,7 +180,7 @@ export class Car extends DurableObject<Env> {
     try {
       await this.svc.runVerifications();
       await this.svc.tick();
-      await this.backupStep();
+      if (!this.backupBusy) await this.backupStep();
     } catch (e) {
       console.error("alarm work failed", e);
     }
@@ -202,6 +203,25 @@ export class Car extends DurableObject<Env> {
   // run stays small however much history there is. Each part is gzip + AES-256-GCM with
   // its own key, wrapped with the RSA-OAEP public key: only the offline private key can
   // read a backup. A manifest is written last; a run without a manifest is incomplete.
+  private backupBusy = false;
+
+  /** Write a complete R2 backup now (Settings > Data > Back up now). Continues a run already in progress. */
+  async backupNow(): Promise<{ written: string | null; in_progress: boolean }> {
+    if (this.backupBusy) throw new HttpError(409, "A backup is already being written.");
+    this.backupBusy = true;
+    try {
+      for (let i = 0; i < 200; i++) {
+        const id = await this.backupStep(true);
+        if (id) return { written: id, in_progress: false };
+        // No run left after a step that wrote nothing: it failed (logged; retried by the nightly run).
+        if (!this.db.getRuntime<{ run: unknown }>("backup", { run: null }).run) throw new HttpError(502, "The backup could not be written to R2. Try again later.");
+      }
+      return { written: null, in_progress: true }; // very large history: the alarm finishes the run
+    } finally {
+      this.backupBusy = false;
+    }
+  }
+
   private async backupStep(force = false): Promise<string | null> {
     if (!this.env.BACKUPS || !this.env.BACKUP_PUBLIC_KEY) return null;
     if (!this.db.scalar("SELECT COUNT(*) FROM users")) return null; // nothing worth keeping yet
@@ -306,9 +326,11 @@ export class Car extends DurableObject<Env> {
       this.ctx.abort("reload after import");
     }
     if (req.method === "POST" && url.pathname === "/internal/backup-now") {
-      let id: string | null = null;
-      for (let i = 0; i < 200 && !id; i++) id = await this.backupStep(true);
-      return Response.json({ written: id });
+      try {
+        return Response.json(await this.backupNow());
+      } catch (e) {
+        return Response.json({ detail: (e as Error).message }, { status: e instanceof HttpError ? e.status : 500 });
+      }
     }
     if (req.method === "POST" && url.pathname === "/internal/check-key") {
       // Restore preflight: can this Worker's DATA_KEY read the backup's encrypted values? Answers counts only.

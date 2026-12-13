@@ -8,8 +8,16 @@ export const DEFAULT_AUTO_SENTRY: Dict = { enabled: false, safe_kinds: ["home", 
   override_hours: 24, min_soc: 20, disarm_in_safe_place: true };
 const AUTOMATION_USER: SessionUser = { id: 0, email: "automation", name: "Automation: Auto Sentry", role: "admin", can_view_location: true, csrf: "", token_hash: "" };
 const FAIL_BACKOFF_S = [60, 5 * 60, 4 * 3600];
-// The car stopped sending reports for this long (no mobile signal, e.g. an underground car park).
+// The car sent no new report for this long: asleep, or no mobile signal. A sleeping car still takes
+// commands (the Zeekr app turns Sentry on in an underground car park where the car has stopped reporting).
 const QUIET_S = 5 * 60;
+// With the car quiet, its last reports must show it parked for at least this long before Auto Sentry acts,
+// so a single "parked" report at a red light followed by a signal loss can not arm Sentry mid-drive.
+const QUIET_MIN_PARKED_S = 2 * 60;
+// GPS drift tolerated for a car that has not driven since it was seen inside a safe place.
+const SAFE_DRIFT_M = 500;
+// Decisions not worth logging (they repeat for every read while driving or with Auto Sentry off).
+const QUIET_REASONS = new Set(["Car is not parked.", "Auto Sentry is off."]);
 // A sleeping car can take a long time to confirm our own change; a short window would look like a manual override.
 const SELF_CHANGE_WINDOW_S = 2 * 3600;
 
@@ -40,35 +48,60 @@ export class Automations {
     return ["outside", best];
   }
 
-  // Ephemeral only. Never turn a cached fix into a new fix on a later alarm.
-  private fixes = new Map<number, { lat: number; lon: number; at: number; odo: number }>();
-
+  /**
+   * Keeps, in the stored state (so a restart does not lose them):
+   * - fix: the last trusted GPS position with its odometer. Underground the car keeps reporting but marks its
+   *   position untrusted; with the odometer unchanged the car is still within about a kilometre of the fix.
+   * - safe: the safe place the car was last seen parked inside, with its odometer. GPS in a garage can drift
+   *   100+ m; while the car has not driven since (odometer unchanged, no driving report) it is still there.
+   */
   observePosition(vid: number, st: Dict) {
-    const { location: loc, health } = st.sections;
-    if (!this.config().enabled) { this.fixes.delete(vid); return; }
-    if (loc.trusted === false || loc.lat == null || loc.lon == null) {
-      if (loc.lat != null && loc.lon != null && this.zone(loc.lat, loc.lon, this.config())[0] !== "outside")
-        this.fixes.delete(vid);
-      return;
+    const { location: loc, health, driving } = st.sections;
+    const cfg = this.config();
+    const mem = this.mem(vid);
+    const before = JSON.stringify([mem.fix ?? null, mem.safe ?? null]);
+    if (!cfg.enabled) { mem.fix = null; mem.safe = null; }
+    else {
+      const odo = Number.isFinite(health.odometer) ? health.odometer : null;
+      if (driving.state === "driving") mem.safe = null;
+      if (loc.trusted === false || loc.lat == null || loc.lon == null) {
+        // An untrusted position near a safe place contradicts "clearly away": do not rely on the old fix.
+        if (loc.lat != null && loc.lon != null && this.zone(loc.lat, loc.lon, cfg)[0] !== "outside") mem.fix = null;
+      } else {
+        mem.fix = null;
+        if (loc.trusted === true && odo !== null && Number.isFinite(loc.reported_at)
+            && Math.abs(loc.lat) <= 90 && Math.abs(loc.lon) <= 180 && (loc.lat || loc.lon)
+            && Math.abs(st.reported_at - loc.reported_at) <= 10) {
+          mem.fix = { lat: loc.lat, lon: loc.lon, at: loc.reported_at, odo };
+          const [zone, place] = this.zone(loc.lat, loc.lon, cfg);
+          if (driving.state === "parked" && zone === "inside" && place) mem.safe = { place_id: place.id ?? null, odo };
+          // Garage drift is 100-150 m; a trusted position far beyond that means the car really moved
+          // (a short trip may not change the whole-kilometre odometer).
+          const home = mem.safe ? this.svc.places().find((p: Dict) => p.id === mem.safe.place_id) : null;
+          if (mem.safe && (!home || haversineM(loc.lat, loc.lon, home.lat, home.lon) - home.radius_m > SAFE_DRIFT_M)) mem.safe = null;
+        }
+      }
     }
-    this.fixes.delete(vid);
-    if (loc.trusted === true && Number.isFinite(health.odometer) && Number.isFinite(loc.reported_at)
-        && Math.abs(loc.lat) <= 90 && Math.abs(loc.lon) <= 180 && (loc.lat || loc.lon)
-        && Math.abs(st.reported_at - loc.reported_at) <= 10) {
-      this.fixes.set(vid, { lat: loc.lat, lon: loc.lon, at: loc.reported_at, odo: health.odometer });
-    }
+    if (JSON.stringify([mem.fix ?? null, mem.safe ?? null]) !== before) this.save(vid, mem);
   }
 
-  private clearlyAway(vid: number, st: Dict, cfg: Dict, t: number): boolean {
-    const fix = this.fixes.get(vid);
+  private clearlyAway(vid: number, st: Dict, cfg: Dict): boolean {
+    const fix = this.mem(vid).fix;
     const odo = st.sections.health.odometer;
-    if (!fix || !Number.isFinite(odo) || odo < fix.odo || !Number.isFinite(st.reported_at)
-        || st.reported_at < fix.at || t < st.reported_at - 10 || t - st.reported_at > 90
-        || t - fix.at > 300 || t < fix.at) return false;
+    // No age limit on the fix: the odometer bounds how far the car can have gone since it.
+    if (!fix || !Number.isFinite(odo) || odo < fix.odo || odo - fix.odo > 1 || !Number.isFinite(st.reported_at)
+        || st.reported_at < fix.at) return false;
     // Whole-kilometre odometer readings can hide almost a kilometre of travel.
     // Recheck against today's places, including any added since the fix.
     const uncertainty = (odo - fix.odo) * 1000 + 1100;
     return this.zone(fix.lat, fix.lon, { ...cfg, margin_m: Number(cfg.margin_m) + uncertainty })[0] === "outside";
+  }
+
+  /** The safe place the car was seen parked inside, if it has not driven since (GPS drift is ignored). */
+  private stillAtSafePlace(mem: Dict, s: Dict, cfg: Dict): Dict | null {
+    const safe = mem.safe, odo = s.health.odometer ?? null;
+    if (!safe || s.driving.state !== "parked" || odo === null || odo < safe.odo || odo - safe.odo >= 0.5) return null;
+    return this.svc.places().find((p: Dict) => p.id === safe.place_id && (cfg.safe_kinds || []).includes(p.kind)) ?? null;
   }
 
   onStateChange(vid: number, prev: Dict, next: Dict) {
@@ -108,15 +141,26 @@ export class Automations {
     if (mem.manual_at && !droveSince && t - mem.manual_at < Number(cfg.override_hours) * 3600) return [null, "Sentry was changed by hand recently; waiting before acting again."];
     if (t < (mem.retry_after || 0)) return [null, "Last attempt was not confirmed; waiting before retrying."];
     if (this.svc.inFlight(vid)) return [null, "Another command is in progress."];
-    if (st.reported_at != null && (t - st.reported_at > 300 || st.reported_at > t + 10))
-      return [null, "Waiting for a current vehicle report."];
+    if (st.reported_at != null && st.reported_at > t + 10) return [null, "Waiting for a current vehicle report."];
+    // The car went quiet (asleep or no signal): it still takes commands, so act on its last report if that
+    // report shows a settled stop, not a single "parked" report in traffic.
+    const quiet = st.reported_at != null && t - st.reported_at > QUIET_S;
+    if (quiet) {
+      if (t - st.reported_at > 6 * 3600) return [null, "The last vehicle report is too old to act on."];
+      const since = mem.parked_report_since ?? null;
+      const need = Math.max(Number(cfg.min_parked_min) * 60, QUIET_MIN_PARKED_S);
+      if (since === null || st.reported_at - since < need)
+        return [null, "The car went quiet too soon after parking to be sure it has stopped."];
+    }
     const loc = s.location;
     if (!this.svc.places().some((p: Dict) => (cfg.safe_kinds || []).includes(p.kind)))
       return [null, "No safe places are saved, so Auto Sentry is paused (it would arm everywhere)."];
-    const [zone, place] = this.zone(loc.lat ?? null, loc.lon ?? null, cfg);
-    const fallback = loc.trusted === false || zone === "unknown" ||
-      (loc.reported_at != null && st.reported_at != null && st.reported_at - loc.reported_at > 30);
-    if (fallback && (zone === "inside" || zone === "grey" || !this.clearlyAway(vid, st, cfg, t)))
+    let [zone, place] = this.zone(loc.lat ?? null, loc.lon ?? null, cfg);
+    const stayed = this.stillAtSafePlace(mem, s, cfg);
+    if (stayed) { zone = "inside"; place = stayed; }
+    const fallback = !stayed && (loc.trusted === false || zone === "unknown" ||
+      (loc.reported_at != null && st.reported_at != null && st.reported_at - loc.reported_at > 30));
+    if (fallback && (zone === "inside" || zone === "grey" || !this.clearlyAway(vid, st, cfg)))
       return [null, "No reliable position confirming the car is away. Waiting for GPS."];
     const where = fallback ? "outside" : zone;
     if (sentry === null) return [null, "Sentry state not reported, so it can not be checked."];
@@ -129,8 +173,9 @@ export class Automations {
       const soc = s.battery.soc ?? null;
       if (soc === null && Number(cfg.min_soc) > 0) return [null, "Battery level not reported, so the minimum can not be checked; waiting."];
       if (soc !== null && soc < Number(cfg.min_soc)) return [null, `Battery ${fmt0(soc)}% is below the ${cfg.min_soc}% minimum for sentry.`];
-      return ["on", fallback ? "Parked and locked. Recent trusted GPS and odometer confirm the car is away." :
-        "Parked and locked away from safe places."];
+      const how = fallback ? "Parked and locked. The last trusted GPS and the odometer confirm the car is away."
+        : "Parked and locked away from safe places.";
+      return ["on", quiet ? `${how} The car has gone quiet (asleep or no signal); sending anyway.` : how];
     }
     if (where === "inside") {
       if (sentry && cfg.disarm_in_safe_place) return ["off", `Parked at ${pname}.`];
@@ -150,6 +195,7 @@ export class Automations {
       const moved = odo !== null && mem.parked_odometer != null && odo - mem.parked_odometer >= 0.5;
       if (parked && (!mem.parked_since || moved)) {
         mem.parked_since = t; mem.parked_odometer = odo;
+        mem.parked_report_since = Number.isFinite(st.reported_at) ? st.reported_at : null;
         if (moved) {
           // Like after a seen drive: a failed attempt at the old stop does not delay this one, and a
           // manual change holds Auto Sentry back for its own stop only (one made here is kept).
@@ -158,13 +204,15 @@ export class Automations {
           if (mem.manual_at && (mOdo === null || odo === null || odo - mOdo >= 0.5)) mem.manual_at = 0;
         }
       } else if (parked && mem.parked_odometer == null) mem.parked_odometer = odo;
-      else if (!parked) { mem.parked_since = null; mem.parked_odometer = null; }
+      else if (!parked) { mem.parked_since = null; mem.parked_odometer = null; mem.parked_report_since = null; }
     }
     if (!cfg.enabled) { this.save(vid, mem); return null; }
     const parkedSince = mem.parked_since;
     this.save(vid, mem);
     const [action, reason] = this.decide(vid, t);
+    const prevReason = this.mem(vid).last_decision;
     mem = { ...this.mem(vid), parked_since: parkedSince, last_decision: reason, last_decision_at: t };
+    if (reason !== prevReason && !QUIET_REASONS.has(reason)) this.logDecision(vid, reason, t);
     if (!action) { this.save(vid, mem); return null; }
     mem.last_action = action;
     mem.last_action_at = t;
@@ -180,6 +228,21 @@ export class Automations {
     this.svc.recordEvent(vid, { kind: "auto_sentry", category: "security", title: `Auto Sentry: ${action === "on" ? "arming" : "disarming"}`,
       detail: { message: reason, command_id: cmd?.id ?? null } }, "automation");
     return action;
+  }
+
+  /** One event per change of decision, with what it was based on (no coordinates), so a missed arm can be explained. */
+  private logDecision(vid: number, reason: string, t: number) {
+    const st = this.svc.state.get(vid);
+    const s = st?.sections, mem = this.mem(vid), cfg = this.config();
+    const loc = s?.location ?? {};
+    const age = (x: unknown) => (Number.isFinite(x) ? Math.round(t - (x as number)) : null);
+    const [zone, place] = this.zone(loc.lat ?? null, loc.lon ?? null, cfg);
+    const stayed = s ? this.stillAtSafePlace(mem, s, cfg) : null;
+    this.svc.recordEvent(vid, { kind: "auto_sentry_decision", category: "security", title: `Auto Sentry: ${reason}`,
+      detail: { report_age_s: age(st?.reported_at), fetch_age_s: age(st?.fetched_at), drive_state: s?.driving.state ?? null,
+        locked: s?.security.locked ?? null, sentry: s?.modes.sentry ?? null, odometer: s?.health.odometer ?? null,
+        gps_trusted: loc.trusted ?? null, zone, place: place?.name ?? null, still_at: stayed?.name ?? null,
+        fix_age_s: age(mem.fix?.at), fix_odometer: mem.fix?.odo ?? null, parked_for_s: age(mem.parked_since) } }, "automation");
   }
 
   onCommandFinished(vid: number, command: Dict) {
@@ -250,9 +313,10 @@ export class Automations {
     const s = st.sections;
     if (s.modes.sentry === true) return null;
     if (!this.svc.places().some((p: Dict) => (cfg.safe_kinds || []).includes(p.kind))) return null;
+    if (this.stillAtSafePlace(this.mem(vid), s, cfg)) return null; // GPS drift at home, not away
     if (this.zone(s.location.lat ?? null, s.location.lon ?? null, cfg)[0] !== "outside") return null;
     let how: string;
-    if (s.driving.state === "driving") how = "while driving"; // a car does not go to sleep mid-drive
+    if (s.driving.state === "driving") how = "while driving"; // a car does not go to sleep mid-drive: lost signal
     else if (s.driving.state === "parked") {
       // Only where Auto Sentry would still have armed: locked, not held back by a manual change or the
       // battery, and no attempt of its own at this stop (a failed attempt raises its own alert).
@@ -269,8 +333,11 @@ export class Automations {
     const l = local(st.reported_at);
     const hhmm = `${String(l.hour).padStart(2, "0")}:${String(l.minute).padStart(2, "0")}`;
     const name = this.svc.vehicle(vid)?.display_name || "";
+    const why = how === "while driving"
+      ? "so Auto Sentry can not tell whether or where it parked"
+      : `and Auto Sentry did not arm it: ${String(this.mem(vid).last_decision || "no decision yet").replace(/\.$/, "")}`;
     return this.svc.notifier.notify("sentry_unconfirmed", `${name ? name + ": " : ""}Sentry not on`,
-      `The car stopped reporting ${how} at ${hhmm}, away from your safe places (no mobile signal?), so Sentry could not be turned on remotely. Turn it on in the car if you need it.`,
+      `The car's last report was ${how} at ${hhmm}, away from your safe places, and nothing new has come in since, ${why}. Turn Sentry on in the Zeekr app or the car if you need it.`,
       vid, `sentry_quiet:${s.health.odometer ?? st.reported_at}`);
   }
 

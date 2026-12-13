@@ -52,16 +52,32 @@ def test_charging_complete_vs_paused():
 def test_geofence_with_hysteresis():
     home = {"id": 1, "name": "Home", "kind": "home", "lat": -33.81, "lon": 151.0, "radius_m": 150}
 
-    def at(lat, lon):
+    def at(lat, lon, odo=1000.0):
         st = base_status()
         st["basicVehicleStatus"]["position"] = {"latitude": lat, "longitude": lon}
+        st["additionalVehicleStatus"]["maintenanceStatus"]["odometer"] = odo
         return norm(st)
     inside = at(-33.81, 151.0)
-    edge = at(-33.81 + 0.0016, 151.0)   # ~178 m: outside radius, inside hysteresis band
-    far = at(-33.83, 151.0)
+    edge = at(-33.81 + 0.0016, 151.0, 1001.0)   # ~178 m: outside radius, inside hysteresis band
+    far = at(-33.83, 151.0, 1003.0)             # a real move: the odometer went up
     assert "place_left" not in kinds(inside, edge, [home])
     assert "place_left" in kinds(inside, far, [home])
-    assert "place_arrived" in kinds(far, inside, [home])
+    assert "place_arrived" in kinds(far, at(-33.81, 151.0, 1005.0), [home])
+
+
+def test_parked_gps_drift_is_not_leaving_or_arriving():
+    # Real 7X on its home charger overnight: 6 m, then 113 m, 134 m and 98 m from Home, odometer unchanged.
+    home = {"id": 1, "name": "Home", "kind": "home", "lat": -33.81, "lon": 151.0, "radius_m": 50}
+
+    def at(lat, odo=1000.0):
+        st = base_status()
+        st["basicVehicleStatus"]["position"] = {"latitude": lat, "longitude": 151.0, "posCanBeTrusted": True}
+        st["additionalVehicleStatus"]["maintenanceStatus"]["odometer"] = odo
+        return norm(st)
+    home_fix, drift = at(-33.81), at(-33.81 + 0.00115)   # ~128 m
+    assert not {"place_left", "place_arrived"} & set(kinds(home_fix, drift, [home]))
+    assert not {"place_left", "place_arrived"} & set(kinds(drift, home_fix, [home]))
+    assert "place_left" in kinds(home_fix, at(-33.81 + 0.00115, 1001.0), [home])   # it did move
 
 
 def test_low_battery_crossing():

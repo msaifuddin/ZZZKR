@@ -174,6 +174,10 @@ def detect(prev: dict | None, new: dict, places: list[dict], prefs: dict | None 
     pl_a = (_get(prev, "location.lat"), _get(prev, "location.lon"))
     pl_b = (_get(new, "location.lat"), _get(new, "location.lon"))
     trusted = _get(new, "location.trusted") is not False
+    # Parked throughout with the odometer unchanged: a different position is GPS drift (100+ m in a garage),
+    # not leaving or arriving. A real move of a parked car (towing) still gives "Car position changed".
+    oa, ob = _get(prev, "health.odometer"), _get(new, "health.odometer")
+    stayed_put = da == "parked" and db == "parked" and oa is not None and oa == ob
     if None not in pl_a and None not in pl_b and trusted:
         moved = haversine_m(pl_a[0], pl_a[1], pl_b[0], pl_b[1])
         if moved > float(prefs.get("move_threshold_m", 150)) and not (da == "parked" and db == "driving"):
@@ -183,13 +187,13 @@ def detect(prev: dict | None, new: dict, places: list[dict], prefs: dict | None 
         p_old = match_place(pl_a[0], pl_a[1], places, hysteresis_m=hyst)
         p_new = match_place(pl_b[0], pl_b[1], places)
         p_old_strict = match_place(pl_a[0], pl_a[1], places)
-        if p_old_strict and (p_new is None or p_new["id"] != p_old_strict["id"]):
+        if not stayed_put and p_old_strict and (p_new is None or p_new["id"] != p_old_strict["id"]):
             # Only count a departure once the car is outside the hysteresis band.
             still_near = match_place(pl_b[0], pl_b[1], [p_old_strict], hysteresis_m=hyst)
             if not still_near:
                 out.append(Event("place_left", "location", f"Left {p_old_strict['name']}",
                                  detail={"place_id": p_old_strict["id"], "place": p_old_strict["name"], "kind": p_old_strict["kind"]}))
-        if p_new and (p_old is None or p_old["id"] != p_new["id"]):
+        if not stayed_put and p_new and (p_old is None or p_old["id"] != p_new["id"]):
             out.append(Event("place_arrived", "location", f"Arrived at {p_new['name']}",
                              detail={"place_id": p_new["id"], "place": p_new["name"], "kind": p_new["kind"]}))
     return out

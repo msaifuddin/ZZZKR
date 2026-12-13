@@ -61,6 +61,8 @@ const hhmm = (v: any, name: string) => { if (typeof v !== "string" || !/^\d{2}:\
 
 export class App {
   private routes: [string, RegExp, Handler][] = [];
+  /** Writes an encrypted R2 backup now; set by the Durable Object only when R2 backups are configured. */
+  backupNow: (() => Promise<{ written: string | null; in_progress: boolean }>) | null = null;
 
   constructor(private db: Database, private store: SecretStore, private notifier: Notifier, private svc: VehicleService) {
     this.register();
@@ -698,6 +700,11 @@ export class App {
         note: "Secrets are encrypted with the Worker's DATA_KEY.", tables }), {
         headers: { "content-type": "application/json", "content-disposition": `attachment; filename="${name}"` } });
     });
+    on("POST", "/api/admin/backup-now", async (c) => {
+      await this.role(c, "admin");
+      if (!this.backupNow) bad(409, "R2 backups are not set up for this Worker.");
+      return { ...(await this.backupNow!()), last_backup: this.svc.rt.last_backup || null };
+    });
     on("GET", "/api/admin/diagnostics", async (c) => {
       await this.role(c, "admin");
       const counts: Dict = {};
@@ -713,7 +720,8 @@ export class App {
         payload[row.vehicle_id] = Object.fromEntries(Object.entries(raw).map(([ep, v]: [string, any]) => [ep, { fetched_at: v.fetched_at, fields: shape(v.data) }]));
       }
       return { schema_version: this.db.schemaVersion, mode: "live", db_path: "Durable Object SQLite", db_size_bytes: this.db.databaseSize(), counts,
-        connection: await this.svc.connection(), payload_shape: payload, runtime: "Cloudflare Workers" };
+        connection: await this.svc.connection(), payload_shape: payload, runtime: "Cloudflare Workers",
+        r2_backups: !!this.backupNow, last_backup: this.svc.rt.last_backup || null };
     });
   }
 }

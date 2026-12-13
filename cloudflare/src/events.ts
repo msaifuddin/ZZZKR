@@ -94,6 +94,10 @@ export function detect(prev: Dict | null, next: Dict, places: Dict[], prefs: Dic
   const plA = [get(prev, "location.lat"), get(prev, "location.lon")];
   const plB = [get(next, "location.lat"), get(next, "location.lon")];
   const trusted = get(next, "location.trusted") !== false;
+  // Parked throughout with the odometer unchanged: a different position is GPS drift (100+ m in a garage),
+  // not leaving or arriving. A real move of a parked car (towing) still gives "Car position changed".
+  const oa = get(prev, "health.odometer"), ob = get(next, "health.odometer");
+  const stayedPut = da === "parked" && db === "parked" && oa !== null && oa === ob;
   if (!plA.includes(null) && !plB.includes(null) && trusted) {
     const moved = haversineM(plA[0], plA[1], plB[0], plB[1]);
     if (moved > Number(prefs.move_threshold_m ?? 150) && !(da === "parked" && db === "driving")) {
@@ -103,11 +107,11 @@ export function detect(prev: Dict | null, next: Dict, places: Dict[], prefs: Dic
     const pOld = matchPlace(plA[0], plA[1], places, hyst);
     const pNew = matchPlace(plB[0], plB[1], places);
     const pOldStrict = matchPlace(plA[0], plA[1], places);
-    if (pOldStrict && (pNew === null || pNew.id !== pOldStrict.id)) {
+    if (!stayedPut && pOldStrict && (pNew === null || pNew.id !== pOldStrict.id)) {
       const stillNear = matchPlace(plB[0], plB[1], [pOldStrict], hyst);
       if (!stillNear) out.push(E("place_left", "location", `Left ${pOldStrict.name}`, "info", { place_id: pOldStrict.id, place: pOldStrict.name, kind: pOldStrict.kind }));
     }
-    if (pNew && (pOld === null || pOld.id !== pNew.id)) {
+    if (!stayedPut && pNew && (pOld === null || pOld.id !== pNew.id)) {
       out.push(E("place_arrived", "location", `Arrived at ${pNew.name}`, "info", { place_id: pNew.id, place: pNew.name, kind: pNew.kind }));
     }
   }

@@ -50,10 +50,11 @@ Phone / browser -> Cloudflare Access (sign-in) -> Worker -> Durable Object "car"
   an encrypted copy to R2 (newest 30 kept), as a folder named in UTC
   (`zzzkr-YYYYMMDD-HHMM/`: `manifest.json` plus `part-NNNN.enc`). It is
   encrypted with the RSA public key in `BACKUP_PUBLIC_KEY`; only the offline
-  private key can read it.
+  private key can read it. Settings > Data > Back up to R2 now writes one
+  straight away (the next daily one then follows 24 hours later).
 - **Reading recent history:** the live database is inside the Durable Object
   and there is no command to query it. For anything newer than the last R2
-  backup, use the app's own exports (Settings > Data > Export, or Activity >
+  backup, press Back up to R2 now, or use the app's own exports (Settings > Data > Export, or Activity >
   Export), which need your Access sign-in. `/internal/*` is behind Access as
   well, on both the custom domain and `workers.dev`.
 

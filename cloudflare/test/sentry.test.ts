@@ -6,7 +6,7 @@ import { Dict, now } from "../src/util";
 function setup() {
   const t = now();
   const settings: Dict = { auto_sentry: { enabled: true, min_parked_min: 0 } };
-  const places = [{ kind: "home", radius_m: 50, lat: 1, lon: 1 }];
+  const places: Dict[] = [{ id: 1, name: "Home", kind: "home", radius_m: 50, lat: 1, lon: 1 }];
   const s: Dict = { location: { lat: 1.03, lon: 1, trusted: true, reported_at: t - 30 },
     health: { odometer: 123 }, driving: { state: "driving" }, modes: { sentry: false },
     security: { locked: true }, battery: { soc: 60 }, climate: {}, charging: {} };
@@ -34,11 +34,19 @@ it("arms on the first confirmed lock despite GPS loss", async () => {
   expect(await a.evaluate(1, t + 10)).toBe("on");
   expect(svc.submitCommand.mock.calls[0][2]).toBe("sentry_on");
 });
-it("rejects stale evidence and stale car reports even on a new fetch", () => {
-  const { a, st, t } = setup();
-  expect(a.decide(1, t + 91)[0]).toBeNull();
+it("keeps an old fix while the odometer has not moved, and drops it once the car drove on", () => {
+  const { a, st, s, t } = setup();
+  // Underground the car keeps reporting with an untrusted position: the drive's last fix still counts.
   st.reported_at = st.fetched_at = t + 280;
+  expect(a.decide(1, t + 280)[0]).toBe("on");
+  s.health.odometer = 125; // over a kilometre further: the fix no longer says where the car is
   expect(a.decide(1, t + 280)[0]).toBeNull();
+});
+it("keeps the fix across a restart", () => {
+  const { a, svc, t } = setup();
+  const again = new Automations(svc as VehicleService);
+  expect(again.decide(1, t)[0]).toBe("on");
+  expect(a.decide(1, t)[0]).toBe("on");
 });
 it("checks travel, rounding, odometer rollback and newly saved places", () => {
   const { a, s, t, places } = setup();
@@ -170,4 +178,92 @@ it("after parking, reminds only where Auto Sentry would still have armed", async
   expect(e.a.checkQuiet(1, e.t)).toBeNull();
   e = quiet(); e.s.driving.state = "unknown";
   expect(e.a.checkQuiet(1, e.t)).toBeNull();
+});
+
+it("arms a car that went quiet after a settled stop (asleep in a car park), not one quiet after one parked report", async () => {
+  // Real 13/12 basement stop: parked 14:37:38, locked 14:40:22, reports every 1-2 min, asleep after 14:46:08.
+  let e = setup();
+  e.settings.auto_sentry.min_parked_min = 2;
+  e.s.security.locked = false;
+  await e.a.evaluate(1, e.t); // first parked report (unlocked): the stop starts
+  e.s.security.locked = true;
+  e.st.reported_at = e.st.fetched_at = e.t + 510; // last report, 8.5 min into the stop
+  e.st.fetched_at = e.t + 900; // Zeekr still answers, with the same old report
+  e.settings["auto_sentry_state:1"].retry_after = 0;
+  e.svc.inFlight = () => null;
+  // Without the quiet rule this was "Waiting for a current vehicle report".
+  expect(await e.a.evaluate(1, e.t + 840)).toBe("on");
+  expect(e.svc.recordEvent.mock.calls.at(-1)[1].detail.message).toContain("gone quiet");
+
+  e = setup(); // quiet right after one parked report: could be a red light before a tunnel
+  e.settings.auto_sentry.min_parked_min = 2;
+  await e.a.evaluate(1, e.t);
+  e.st.fetched_at = e.t + 400;
+  expect(await e.a.evaluate(1, e.t + 400)).toBeNull();
+  expect(e.settings["auto_sentry_state:1"].last_decision).toContain("too soon after parking");
+
+  e = setup(); // a report too old to trust
+  await e.a.evaluate(1, e.t);
+  e.st.reported_at = e.t + 600; e.st.fetched_at = e.t + 7 * 3600;
+  expect(e.a.decide(1, e.t + 7 * 3600)[0]).toBeNull();
+});
+
+it("does not arm at home when garage GPS drifts while parked", async () => {
+  // Real 12-13/12: parked 6 m from Home at 18:37, then 113 m at 00:17 (radius 50 + margin 50), odometer unchanged.
+  const e = setup();
+  const { a, svc, st, s, t } = e;
+  Object.assign(s.location, { lat: 1.00005, lon: 1, trusted: true, reported_at: t });
+  a.observePosition(1, st); // seen parked inside Home
+  s.modes.sentry = false;
+  Object.assign(s.location, { lat: 1.00102, lon: 1 }); // ~113 m
+  a.observePosition(1, st);
+  expect(a.decide(1, t)[0]).toBeNull();
+  expect(a.decide(1, t)[1]).toBe("At Home.");
+  expect(await a.evaluate(1, t)).toBeNull();
+  expect(svc.submitCommand).not.toHaveBeenCalled();
+  // No reminder either: the car is home, not away.
+  st.reported_at = t - 400; st.fetched_at = t - 20;
+  expect(a.checkQuiet(1, t)).toBeNull();
+  st.reported_at = st.fetched_at = t;
+  // A trusted position far past any drift means it really moved, odometer or not.
+  Object.assign(s.location, { lat: 1.01, lon: 1 }); // ~1.1 km
+  a.observePosition(1, st);
+  expect(a.decide(1, t)[0]).toBe("on");
+});
+
+it("forgets home once the car drives", () => {
+  const { a, st, s, t } = setup();
+  Object.assign(s.location, { lat: 1.00005, lon: 1, trusted: true, reported_at: t });
+  a.observePosition(1, st);
+  s.driving.state = "driving";
+  a.observePosition(1, st);
+  s.driving.state = "parked";
+  Object.assign(s.location, { lat: 1.00102, lon: 1 }); // parked again ~113 m away, after a drive: away
+  a.observePosition(1, st);
+  expect(a.decide(1, t)[0]).toBe("on");
+});
+
+it("logs each change of decision once, with its evidence and no coordinates", async () => {
+  const { a, svc, s, t } = setup();
+  s.security.locked = false;
+  await a.evaluate(1, t);
+  await a.evaluate(1, t + 30);
+  const logged = svc.recordEvent.mock.calls.filter((c: Dict[]) => c[1].kind === "auto_sentry_decision");
+  expect(logged.length).toBe(1);
+  expect(logged[0][1].title).toBe("Auto Sentry: Away from safe places but the car is not reported locked.");
+  expect(logged[0][1].detail).toMatchObject({ gps_trusted: false, odometer: 123, fix_odometer: 123, drive_state: "parked" });
+  expect(JSON.stringify(logged[0][1].detail)).not.toMatch(/1\.03/);
+  s.driving.state = "driving";
+  await a.evaluate(1, t + 60); // "Car is not parked." is not logged
+  expect(svc.recordEvent.mock.calls.filter((c: Dict[]) => c[1].kind === "auto_sentry_decision").length).toBe(1);
+});
+
+it("explains in the reminder why Auto Sentry did not arm, without claiming no signal", async () => {
+  const e = quiet();
+  e.s.driving.state = "parked";
+  e.settings["auto_sentry_state:1"] = { last_decision: "The car went quiet too soon after parking to be sure it has stopped." };
+  expect(e.a.checkQuiet(1, e.t)).toBe("sent");
+  const body = e.svc.notifier.notify.mock.calls[0][2];
+  expect(body).toContain("did not arm it: The car went quiet too soon after parking");
+  expect(body).not.toMatch(/signal/);
 });

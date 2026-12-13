@@ -401,6 +401,19 @@
   }
 
   let diag = $state<any>(null);
+  let backingUp = $state(false);
+  async function backupNow() {
+    backingUp = true;
+    try {
+      const r = await post<any>('/api/admin/backup-now', {});
+      if (diag) diag.last_backup = r.last_backup;
+      app.toast(r.written ? `Backed up to R2 (${r.written}).` : 'Backup started; it finishes in the next few minutes.', 'good');
+    } catch (e) {
+      app.toast((e as Error).message, 'crit');
+    } finally {
+      backingUp = false;
+    }
+  }
   $effect(() => {
     if (tab === 'data' && isAdmin) get('/api/admin/diagnostics').then((r) => (diag = r));
   });
@@ -707,7 +720,13 @@
         {:else}
           <p class="hint">A consistent copy of the whole database (history, settings, users, encrypted secrets). Secrets can only be decrypted with the same APP_SECRET_KEY. Restore by stopping the app and replacing the database file (see docs/DEPLOYMENT.md).</p>
         {/if}
-        <a class="btn sm primary" href="/api/admin/backup"><Icon name="download" size={15} />Download backup</a>
+        <div class="chips">
+          <a class="btn sm primary" href="/api/admin/backup"><Icon name="download" size={15} />Download backup</a>
+          {#if access && diag?.r2_backups}
+            <button class="btn sm" disabled={backingUp} onclick={backupNow}><Icon name="cloud" size={15} />{backingUp ? 'Backing up...' : 'Back up to R2 now'}</button>
+          {/if}
+        </div>
+        {#if access && diag?.r2_backups}<div class="small muted" style="margin-top:8px">Last R2 backup: {diag.last_backup ? fmtDateTime(diag.last_backup) : 'none yet'}</div>{/if}
         {#if diag}<div class="small faint" style="margin-top:12px">Schema v{diag.schema_version} - {Math.round((diag.db_size_bytes ?? 0) / 1024)} KB - {diag.counts.telemetry} telemetry rows, {diag.counts.trips} trips, {diag.counts.charge_sessions} charge sessions, {diag.counts.events} events.</div>{/if}
       </section>
 
