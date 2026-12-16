@@ -42,9 +42,10 @@ Screenshots use the built-in demo with made-up data. More in
 
 ## What it does
 
-- **Home**: battery and range, charging, lock and openings, cabin
-  temperature, where the car is parked, tyres, quick actions, recent activity.
-  Values the car does not report are left out, never guessed.
+- **Home**: your 7X in its own colour, which you can turn and tap, with
+  battery and range, charging, lock, Sentry, openings and tyres in one view.
+  Below it: quick actions, cabin temperature, where the car is parked and
+  recent activity. Values the car does not report are never guessed.
 - **Controls**: central locking, flash, horn, Sentry, air conditioning with
   temperature and run time, heated steering wheel, windows, sunshade, boot and
   frunk release, charge port, start/stop charging, charge limit, charging
@@ -63,7 +64,7 @@ Screenshots use the built-in demo with made-up data. More in
   place, and more, with quiet hours.
 - **Automations** that run in the cloud even when your phone is off:
   **Auto Sentry** (Sentry on when parked away from your safe places, off at
-  home, and a reminder when the car loses signal before Sentry is on, for
+  home, and a reminder when the car stops reporting before Sentry is on, for
   example in an underground car park) and **weekly air conditioning
   prestart**.
 - **Backups**: encrypted daily backups to Cloudflare R2 that only your offline
@@ -79,8 +80,6 @@ around a 7X you can drag to turn. Select a marker to inspect that part or use
 an available command. Touching the picture never sends a command by itself. The
 [interactive 7X guide](docs/USAGE.md#interactive-7x-view) explains how to use
 the angles and markers. **Controls** has the full list of commands.
-
-![Home with the Australian 7X, simulated status and four tyre readings](docs/screenshots/home-desktop.png)
 
 <details>
 <summary>Show a simulated tyre warning and open windows</summary>
