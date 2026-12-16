@@ -74,14 +74,13 @@ The full comparison with the official app is in
 
 ## Interactive 7X view
 
-Tap the car on **Home** to see battery, range, charging, locks, openings,
-Sentry and tyres around a 7X you can drag to turn. Select a marker to inspect
-that part or review an available command. Touching the picture never sends a
-command by itself. The
-[interactive 7X guide](docs/USAGE.md#interactive-7x-controls) explains how to use
-the angle buttons, zoom and markers.
+**Home** shows battery, range, charging, locks, openings, Sentry and tyres
+around a 7X you can drag to turn. Select a marker to inspect that part or use
+an available command. Touching the picture never sends a command by itself. The
+[interactive 7X guide](docs/USAGE.md#interactive-7x-view) explains how to use
+the angles and markers. **Controls** has the full list of commands.
 
-![Australian 7X controls with simulated status and four tyre readings](docs/screenshots/controls-desktop.png)
+![Home with the Australian 7X, simulated status and four tyre readings](docs/screenshots/home-desktop.png)
 
 <details>
 <summary>Show a simulated tyre warning and open windows</summary>

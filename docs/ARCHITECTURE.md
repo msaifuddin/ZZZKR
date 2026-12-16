@@ -85,9 +85,10 @@ stored model. Both APIs accept an admin-only `artwork_colour` in
 An empty string restores automatic selection. No schema migration is required.
 
 `seven.ts` resolves the saved finish, reported finish and Forest Green fallback
-in that order. `Seven.svelte` blends local AU photos in place. The view uses
+in that order. `Seven.svelte`, shown on Home only, blends local AU photos in
+place and uses the same `StateToggle` as Controls. The view uses
 the existing state poll, tyre units and command catalogue. It adds no vehicle
-requests on drag, zoom, marker selection or colour changes. `modes.sentry`
+requests on drag, marker selection or colour changes. `modes.sentry`
 supplies the shield. Per-wheel pressure and temperature flags come from
 `health.tyres`. Report time takes priority over fetch time. The app
 targets the Australian right-hand-drive 7X only: `normalize.SIDE_MAP` maps the

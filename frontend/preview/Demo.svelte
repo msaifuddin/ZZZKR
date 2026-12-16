@@ -15,7 +15,7 @@
  const now=Date.now()/1000;
  const tyres=Object.fromEntries(['fl','fr','rl','rr'].map((id,i)=>[id,{pressure_kpa:[256,254,258,257][i],temp_c:24+i,warning:false,temp_warning:false}]));
  Object.assign(s,{battery:{soc:76,range_km:398},driving:{state:'parked'},health:{tyres,reported_at:now-120}});
- s.modes.reported_at=now;s.security.reported_at=now;s.charging.state='unplugged';
+ s.modes.reported_at=now;s.security.reported_at=now;s.charging.state='unplugged';s.charging.limit=90;
  let message=$state('Preview only. All controls are simulated.');
  function send(id){
    let open=id.endsWith('_open');
@@ -38,10 +38,10 @@
     </div>
   {:else}
     <div class="row">
-      <h1>Vehicle controls</h1>
+      <h1>Demo 7X</h1>
       <button class="btn sm" onclick={()=>{draft=saved;settings=true}}>Settings → Vehicle</button>
     </div>
-    <Seven {s} unit="kpa" {now} demo={true} colour={saved} available={()=>true} {send}/>
+    <Seven {s} unit="kpa" {now} colour={saved} available={()=>true} {send}/>
     <div class="row">
       <p aria-live="polite">{message}</p>
       <button class="btn sm" onclick={()=>{

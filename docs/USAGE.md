@@ -17,31 +17,28 @@ Victoria, Tasmania and the ACT, enter times in Sydney time.
 
 ![Home on a phone](screenshots/home-mobile.png)
 
-Battery and range, charging state and limit, lock and openings, cabin
-temperature, where the car is parked and tyres, at a glance. Below that:
-**quick actions** (choose them in **Settings > General**), and cards for
-security, air conditioning, charging, location, health and recent activity.
+The car with its battery, range, charging, lock, Sentry and tyre status. Below
+that: **quick actions** (choose them in **Settings > General**), and cards for
+air conditioning, charging, location and recent activity.
 
 ![Home on desktop](screenshots/home-desktop.png)
 
-## Controls
+### Interactive 7X view
 
-### Interactive 7X controls
-
-Tap the car on **Home** to open this view. The car stays centred as you drag
-left or right. Use the angle buttons for a specific view. Forest Green, Onyx
+The car stays centred as you drag left or right. Use the dots below it for a
+specific angle. Forest Green, Onyx
 Black, Tech Grey, Tech Grey with a black roof and Pearl White each have five
 [Australian Performance AWD views](https://conf.zeekrlife.com/en-au/?linkCode=1967).
-Crystal White and Brook Blue have one image each. All finishes support zoom
-and hiding markers. Photos show the trim and colour. Read the badges and
-markers for the last reported state.
+Crystal White and Brook Blue have one image each. Photos show the trim and
+colour. Read the badges and markers for the last reported state.
 
 - **Sentry** shows Armed, Off or Unknown. Auto Sentry can be enabled while the
-  car is disarmed. Tap the shield to inspect the controls. A time marked
+  car is disarmed. Tap **Sentry** to inspect the controls. A time marked
   “Checked” records when the server read the data. The car may be asleep.
-- **Battery and locks** appear above the car with estimated range, driving
-  and charging status. Open doors, windows, boot, frunk, shade and charge port
-  appear by name, even if a marker is hidden at the current angle.
+- **Battery and locks** appear below the car on a phone and beside it on a
+  wide screen, with estimated range and charging status. Open doors, windows,
+  boot, frunk, shade and charge port are listed by name above the car, even
+  if a marker is hidden at the current angle.
 - **Tyres** lists pressure and temperature for each wheel. Choose kPa or psi
   in **Health**. A red reading identifies a pressure or temperature warning
   from the car. Dashes indicate missing pressure. Check the age of readings
@@ -54,13 +51,13 @@ markers for the last reported state.
 
 </details>
 
-Select a marker or part to see its reported state. To issue a command, use
-the action button and review the confirmation. Picture controls require
-a parked car and operator access. Locking and windows operate in groups.
-Boot and frunk controls release the latch. Check the car before trying again
-if a command result is unknown.
+Select a marker, or **Parts** for the full list, to see a part's reported
+state. Its switch follows the car's report; tapping it asks for confirmation
+before anything is sent. Commands here require a parked car and operator
+access. Locking and windows operate in groups. Boot and frunk buttons release
+the latch. Check the car before trying again if a command result is unknown.
 
-### Other controls
+## Controls
 
 ![Controls on a phone](screenshots/controls-mobile.png)
 
