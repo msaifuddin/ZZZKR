@@ -45,10 +45,6 @@ Screenshots use the built-in demo with made-up data. More in
 - **Home**: battery and range, charging, lock and openings, cabin
   temperature, where the car is parked, tyres, quick actions, recent activity.
   Values the car does not report are left out, never guessed.
-- **[Interactive 7X view](docs/USAGE.md#interactive-7x-controls)** shows
-  battery, range, charging, locks, Sentry and all four tyre pressures together.
-  Drag the Australian 7X in place to change angles. Select a marker to inspect
-  an opening or review an available command. The picture never sends a command.
 - **Controls**: central locking, flash, horn, Sentry, air conditioning with
   temperature and run time, heated steering wheel, windows, sunshade, boot and
   frunk release, charge port, start/stop charging, charge limit, charging
@@ -75,6 +71,39 @@ Screenshots use the built-in demo with made-up data. More in
 
 The full comparison with the official app is in
 [docs/PARITY_MATRIX.md](docs/PARITY_MATRIX.md).
+
+## Interactive 7X view
+
+Tap the car on **Home** to see battery, range, charging, locks, openings,
+Sentry and tyres around a 7X you can drag to turn. Select a marker to inspect
+that part or review an available command. Touching the picture never sends a
+command by itself. The
+[interactive 7X guide](docs/USAGE.md#interactive-7x-controls) explains how to use
+the angle buttons, zoom and markers.
+
+![Australian 7X controls with simulated status and four tyre readings](docs/screenshots/controls-desktop.png)
+
+<details>
+<summary>Show a simulated tyre warning and open windows</summary>
+
+<p align="center">
+  <img src="docs/screenshots/vehicle-warnings.png" width="390" alt="Simulated 7X with Sentry armed, four open windows and a front left tyre pressure warning">
+</p>
+
+The offline demo uses made-up readings to illustrate a front-left tyre
+pressure warning and four open windows.
+
+</details>
+
+The **Sentry** badge shows the mode the car last reported. Auto Sentry can be enabled while the badge reads Off, because
+it arms the car only when its parking conditions are met.
+
+A tyre turns red when the car itself reports a pressure or temperature warning.
+Check the age shown beside the readings before relying on them.
+
+To match your own car, open **Settings > Vehicle > Exterior colour**, pick a
+finish and choose **Save vehicle**. **Automatic** uses the colour Zeekr reports
+when the app recognises it, and Forest Green otherwise.
 
 ## What it costs
 
