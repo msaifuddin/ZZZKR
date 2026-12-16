@@ -211,6 +211,7 @@
   :global(.ico.inline) { display: inline; vertical-align: -2px; }
 
   @media (min-width: 700px) {
+    .quick { justify-content: safe center; }
     .qa { flex: 0 0 96px; }
     .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
