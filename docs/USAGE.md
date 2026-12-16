@@ -220,7 +220,7 @@ are unchanged.
 - **Alerts**, **Automations**: above.
 - **Vehicle** lets an admin edit the name, usable battery capacity, exterior
   colour and polling intervals. Choose **Save vehicle** to apply the colour
-  to Home and Controls for everyone using that car. **Automatic** uses a
+  to Home for everyone using that car. **Automatic** uses a
   recognised Zeekr colour and falls back to Forest Green. A manual selection
   survives cloud sync.
 - **Tariffs**: electricity prices.
