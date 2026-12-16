@@ -132,7 +132,7 @@
       </div>
     </div>
     <div class="hero-car">
-      <CarHero />
+      <a class="open-car" href="/controls#vehicle" use:link aria-label="Open interactive vehicle controls"><CarHero /><span>Controls ↗</span></a>
     </div>
     <div class="status-strip">
       {#if s.security.locked != null}
@@ -255,6 +255,8 @@
   @keyframes flow { to { background-position: -200% 0; } }
   .limit { position: absolute; top: -4px; width: 2px; height: 16px; background: var(--text); opacity: 0.7; border-radius: 1px; }
   .chips { gap: 8px; }
+  .open-car { display:block; position:relative; }
+  .open-car span {position:absolute;right:10px;bottom:4px;font-size:12px;padding:7px 12px;border-radius:20px;background:var(--surface);color:var(--accent);border:1px solid var(--hairline-strong)}
   .hero-car { margin: 6px -8px 0; }
   .status-strip { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
   .st { display: flex; gap: 10px; align-items: center; background: var(--surface-2); border: 1px solid var(--hairline); border-radius: 14px; padding: 10px 12px; min-width: 0; }

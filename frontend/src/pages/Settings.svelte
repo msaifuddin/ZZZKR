@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import VehiclePaint from '../components/VehiclePaint.svelte';
   import Icon from '../components/Icon.svelte';
   import Toggle from '../components/Toggle.svelte';
   import Segmented from '../components/Segmented.svelte';
@@ -295,19 +296,24 @@
   }
 
   // Vehicle -----------------------------------------------------------------------
+  let vColour = $state('');
+  let editingId = $state<number | null>(null);
   let vName = $state('');
   let vBattery = $state(100);
   $effect(() => {
-    if (app.data && !vName) {
+    if (app.data && app.vehicleId === app.data.vehicle.id && editingId !== app.vehicleId) {
+      editingId = app.vehicleId;
+      vColour = app.data.vehicle.artwork_colour || '';
       vName = app.data.vehicle.name;
       vBattery = app.data.vehicle.battery_kwh;
     }
   });
   async function saveVehicle() {
     try {
-      await patch(`/api/vehicles/${app.vehicleId}`, { display_name: vName, battery_kwh: Number(vBattery) });
+      if (editingId == null || editingId !== app.vehicleId) return;
+      await patch(`/api/vehicles/${editingId}`, { display_name: vName, battery_kwh: Number(vBattery), artwork_colour: vColour });
+      await app.refreshState();
       app.toast('Vehicle saved.', 'good');
-      app.refreshState();
     } catch (e) {
       app.toast((e as Error).message, 'crit');
     }
@@ -591,7 +597,8 @@
           <div class="field"><label for="vb">Usable battery (kWh)</label><input id="vb" class="input" type="number" min="20" max="200" step="0.5" bind:value={vBattery} />
             <span class="hint">Used to estimate charge-session energy. 7X Performance: about 100 kWh.</span></div>
         </div>
-        <button class="btn sm primary" style="margin-top:12px" onclick={saveVehicle}>Save</button>
+        <VehiclePaint bind:selected={vColour} colour={app.data?.vehicle.colour}/>
+        <button class="btn sm primary" style="margin-top:12px" disabled={editingId==null || editingId!==app.vehicleId} onclick={saveVehicle}>Save vehicle</button>
       </section>
       <section class="card">
         <h2 class="h3">Polling</h2>

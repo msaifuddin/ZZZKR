@@ -47,3 +47,17 @@ def test_command_export_with_mixed_rows(h):
     h.user()
     r = h.login().get(f"/api/vehicles/{vid}/export/commands.csv")
     assert r.status_code == 200 and "verified_at_local" in r.text.splitlines()[0]
+
+
+def test_vehicle_artwork_survives_reported_colour_change(h):
+    vid = h.vehicle()
+    h.user()
+    client = h.login()
+    path = f"/api/vehicles/{vid}"
+    assert client.patch(path, json={"artwork_colour": "Forest Green"}).status_code == 200
+    h.ctx.db.update("vehicles", "id", vid, {"colour": "707"})
+    vehicle = client.get(path + "/state").json()["vehicle"]
+    assert vehicle["colour"] == "707"
+    assert vehicle["artwork_colour"] == "Forest Green"
+    assert client.patch(path, json={"artwork_colour": ""}).status_code == 200
+    assert client.get(path + "/state").json()["vehicle"]["artwork_colour"] == ""

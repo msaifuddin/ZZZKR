@@ -52,7 +52,7 @@ export type CommandSpec = {
 };
 
 export type StateResponse = {
-  vehicle: { id: number; name: string; model: string; colour: string; vin_masked: string; battery_kwh: number };
+  vehicle: { id: number; name: string; model: string; colour: string; artwork_colour?: string; vin_masked: string; battery_kwh: number };
   state: VehicleState | null;
   pending_command: Command | null;
   connection: { last_poll_ok_at: number | null; last_poll_error: string; consecutive_failures: number; auth_paused_until: number | null; synthetic: boolean; configured: boolean };

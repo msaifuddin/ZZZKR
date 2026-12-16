@@ -1,5 +1,18 @@
 # Troubleshooting
 
+## Vehicle view
+
+- **Unexpected colour** — Check **Settings > Vehicle > Exterior colour**.
+  Automatic falls back to Forest Green if the report is missing or unrecognised.
+- **No angle buttons** — Brook Blue and Crystal White have one image.
+- **Sentry off with Auto Sentry enabled** — The shield reflects the latest
+  vehicle reading. Check its age and **Settings > Automations > Automation
+  history** before changing anything.
+- **Missing tyre pressure** — Check **Health** for the last report and
+  pressure unit. Missing data does not establish that a tyre is healthy.
+
+## Deployment checks
+
 First, from the `cloudflare` folder:
 
 ```bash

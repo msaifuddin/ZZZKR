@@ -164,10 +164,12 @@ export class App {
       this.vehicleOr404(vid);
       const values: Dict = {};
       if (c.body.display_name != null) values.display_name = str(c.body.display_name, 60, "display_name");
+      const artwork = c.body.artwork_colour == null ? null : str(c.body.artwork_colour, 60, "artwork_colour");
       if (c.body.colour != null) values.colour = str(c.body.colour, 60, "colour");
       const kwh = optNum(c.body.battery_kwh, "battery_kwh", 20, 200);
       if (kwh !== null) values.battery_kwh = kwh;
       this.db.update("vehicles", "id", vid, values);
+      if (artwork !== null) this.db.setSetting(`artwork_colour:${vid}`, artwork);
       return { ok: true };
     });
     on("GET", "/api/vehicles/{vid}/state", async (c) => {
@@ -177,7 +179,7 @@ export class App {
       const pending = this.svc.inFlight(vid);
       const conn = await this.svc.connection();
       return {
-        vehicle: { id: v.id, name: v.display_name, model: v.model, colour: v.colour, vin_masked: "..." + v.vin_last4, battery_kwh: v.battery_kwh },
+        vehicle: { id: v.id, name: v.display_name, model: v.model, colour: v.colour, artwork_colour: this.db.getSetting(`artwork_colour:${vid}`, ""), vin_masked: "..." + v.vin_last4, battery_kwh: v.battery_kwh },
         state: this.svc.stateView(vid, u.can_view_location),
         pending_command: pending ? this.svc.command(pending.id) : null,
         connection: Object.fromEntries(["last_poll_ok_at", "last_poll_error", "consecutive_failures", "auth_paused_until", "synthetic", "configured"].map((k) => [k, conn[k]])),

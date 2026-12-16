@@ -142,3 +142,20 @@ ChatGPT (`Zeekr_7X.png` in `Zeekr_Studio_Transparent_PNGs.zip`). It is not
 Zeekr artwork. Trimmed, centred and compressed to WebP (about 42 KB) for this
 app. It shows the car's own badges and design, which belong to Zeekr; it is
 used only to show which car the app is for.
+
+The six PNGs in `frontend/src/assets/7x/` are original vehicle images from
+[Zeekr Australia](https://www.zeekrlife.com/en-au/models/zeekr-7x/).
+Rights remain with the respective owners. The project licence excludes these
+images. Confirm permission before redistribution.
+
+- [Onyx-Black-AWD.png](https://zcms.zeekrlife.com/published/assets/a1d4cb00c80d0816306a3d96cdd780e3073075728f7868b62c3157a6ce65a6c4/Onyx-Black-AWD.png)
+- [Tech-Grey-AWD-1.png](https://zcms.zeekrlife.com/published/assets/6dbc6b7ffddf8597811f1046ad20910352b6ce13b46059fdc91c7234674b364e/Tech-Grey-AWD-1.png)
+- [Crystal-White-AWD.png](https://zcms.zeekrlife.com/published/assets/1699bec09542ea34cdf0d4aa78d735cdc122a35d9fc18a4c146b177c36e937ed/Crystal-White-AWD.png)
+- [Forest-Green-AWD.png](https://zcms.zeekrlife.com/published/assets/4a95a4c6bda0f7932c57f89023a5761067c338f1126fd8214b4e0ecce059c07f/Forest-Green-AWD.png)
+- [Tech-Grey-Black-Roof-AWD-1.png](https://zcms.zeekrlife.com/published/assets/23621c29dde6320886d57eb94d624743983dfa86f2d9509bbe869d23c0b09dd2/Tech-Grey-Black-Roof-AWD-1.png)
+- [Brook-Blue.png](https://www.datocms-assets.com/130529/1770347494-vehicletype_cx1e-m-body_pbagu009_1360-roof_null-wheel_pbaan042_1360-exterior_null-position_front45degreeview.png)
+
+The five-angle WebP sets in `frontend/src/assets/7x/views/` come from
+[Zeekr Australia's 7X Performance configurator](https://conf.zeekrlife.com/en-au/?linkCode=1967).
+The adjacent `sources.json` lists the original PNG URLs in angle order.
+The project licence excludes these images. Permission for redistribution is unverified.

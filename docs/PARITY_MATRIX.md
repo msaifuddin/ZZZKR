@@ -62,13 +62,13 @@ The app records each confirmed command per car, so the status becomes
 
 | Feature | MyZeekr | This project | Status | Cloud source / notes |
 |---|---|---|---|---|
-| Vehicle image | Not assessed | One white 7X Performance picture on Home and sign-in | Built | The app targets the AU 7X only |
+| Vehicle image | Not assessed | Per-vehicle colour on Home and Controls, five AU angles for supported finishes | Built | Photos blend in place. The viewer shows Sentry, tyre alerts and opening status |
 | Battery % and range | Yes | Home hero, Energy ring, trends | Built, AU unverified | `electricVehicleStatus.chargeLevel`, `distanceToEmptyOnBatteryOnly` |
 | Range at 100% / 20% | Not stated | Not shown | Not shown | `distanceToEmptyOnBattery100Soc` / `20Soc` gave 95 km at 100% vs 233 km current on the AU 7X; the official app never displays them |
 | Charging power, voltage, current, time until charged | Yes (`%s h %s min`) | Power on Home and Energy while charging; voltage and current on Energy; time until charged on Home ("18 h 31 min until charged") | Verified on AU 7X | Power, voltage and current from the `qrvs` charging endpoint; time until charged from the vehicle status; `timeToFullyCharged`: 2046/2047 and >1440 min mean "calculating", as in the official app |
 | Plug and charge state | Yes | Everywhere | Verified on AU 7X | `statusOfChargerConnection` (1/2/3 connected, 0 not) is authoritative: while a scheduled charge waits the car sends `isPluggedIn=false`, connection 2, `chargerState` 6. `chargerState` 1/2/15 charging, 25/26 stopped |
 | Charge limit | Yes | Energy, Controls | Built, AU unverified | `getLatestSoc` (value x10) |
-| Doors, boot, frunk, charge port | Yes (3D twin) | Top-view schematic, lists | Built; charge port, boot and frunk open seen on the car | Doors, boot and frunk: `drivingSafetyStatus.*OpenStatus`. Charge port: `electricVehicleStatus.chargeLidDcAcStatus` (1 open), as the official app reads it; `chargeLidAcStatus` is ignored |
+| Doors, boot, frunk, charge port | Yes (3D twin) | Interactive Australian 7X photos, top-view schematic and lists | Built; charge port, boot and frunk open seen on the car | Doors, boot and frunk: `drivingSafetyStatus.*OpenStatus`. Charge port: `electricVehicleStatus.chargeLidDcAcStatus` (1 open), as the official app reads it; `chargeLidAcStatus` is ignored |
 | Lock state (central and per door) | Yes | Home, Controls | Built, AU unverified | `centralLockingStatus`, `doorLockStatus*` |
 | Windows and sunshade with position | Yes | Top view, Controls | Built; windows and sunshade confirmed on the car | `winStatus*`, `winPos*`, `curtainPos` |
 | Interior temperature | Yes | Home, Controls | Built, AU unverified | `climateStatus.interiorTemp` |

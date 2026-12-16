@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Seven from '../components/Seven.svelte';
   import Icon from '../components/Icon.svelte';
   import Fresh from '../components/Fresh.svelte';
   import Toggle from '../components/Toggle.svelte';
@@ -94,6 +95,18 @@
 {#if !app.canControl}
   <div class="card note"><Icon name="info" size={18} />Your account can view the car but not send commands. Ask an admin for operator access.</div>
 {/if}
+
+{#key app.vehicleId}
+  <Seven {s} unit={app.tyreUnit} now={app.now} saved={app.data?.vehicle.artwork_colour} colour={app.data?.vehicle.colour || ''}
+    available={(id)=>!!visible(id)}
+    blocked={!app.canControl?'View only':busy?'Waiting for the car…':!s||app.data?.vehicle.id!==app.vehicleId?'Waiting for vehicle data':s.driving.state!=='parked'||(s.driving.speed??0)!==0?'Available when parked':''}
+    send={async id=>{
+      const spec=app.spec(id), vehicle=app.vehicleId;
+      if(!spec || !spec.enabled || app.busy || !app.canControl)return;
+      if(!spec.sensitive && !await app.confirm(spec.label+'?',spec.note||'Send this command to your car?',spec.label))return;
+      if(vehicle===app.vehicleId && s?.driving.state==='parked')await app.send(id);
+    }}/>
+{/key}
 
 <div class="groups">
   <section class="card" id="security">

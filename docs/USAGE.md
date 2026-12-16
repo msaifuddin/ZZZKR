@@ -26,6 +26,42 @@ security, air conditioning, charging, location, health and recent activity.
 
 ## Controls
 
+### Interactive 7X controls
+
+Tap the car on **Home** to open this view. The car stays centred as you drag
+left or right. Use the angle buttons for a specific view. Forest Green, Onyx
+Black, Tech Grey, Tech Grey with a black roof and Pearl White each have five
+[Australian Performance AWD views](https://conf.zeekrlife.com/en-au/?linkCode=1967).
+Crystal White and Brook Blue have one image each. All finishes support zoom
+and hiding markers. Photos show the trim and colour. Read the badges and
+markers for the last reported state.
+
+- **Sentry** shows Armed, Off or Unknown. Auto Sentry can be enabled while the
+  car is disarmed. Tap the shield to inspect the controls. A time marked
+  “Checked” records when the server read the data. The car may be asleep.
+- **Battery and locks** appear above the car with estimated range, driving
+  and charging status. Open doors, windows, boot, frunk, shade and charge port
+  appear by name, even if a marker is hidden at the current angle.
+- **Tyres** lists pressure and temperature for each wheel. Choose kPa or psi
+  in **Health**. A red reading identifies a pressure or temperature warning
+  from the car. Dashes indicate missing pressure. Check the age of readings
+  before relying on them.
+
+<details>
+<summary>Example with simulated tyre and window alerts</summary>
+
+![Simulated pressure warning and armed Sentry](screenshots/vehicle-warnings.png)
+
+</details>
+
+Select a marker or part to see its reported state. To issue a command, use
+the action button and review the confirmation. Picture controls require
+a parked car and operator access. Locking and windows operate in groups.
+Boot and frunk controls release the latch. Check the car before trying again
+if a command result is unknown.
+
+### Other controls
+
 ![Controls on a phone](screenshots/controls-mobile.png)
 
 Every on/off item is a switch that shows what the car reports. Tapping it
@@ -185,8 +221,11 @@ are unchanged.
 
 - **General**: theme, quick actions on Home.
 - **Alerts**, **Automations**: above.
-- **Vehicle**: name, battery size (used for energy estimates), polling
-  intervals.
+- **Vehicle** lets an admin edit the name, usable battery capacity, exterior
+  colour and polling intervals. Choose **Save vehicle** to apply the colour
+  to Home and Controls for everyone using that car. **Automatic** uses a
+  recognised Zeekr colour and falls back to Forest Green. A manual selection
+  survives cloud sync.
 - **Tariffs**: electricity prices.
 - **Cloud account**: the Zeekr account, app keys, **Test connection**,
   **Forget account**.

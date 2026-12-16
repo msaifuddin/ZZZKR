@@ -45,6 +45,10 @@ Screenshots use the built-in demo with made-up data. More in
 - **Home**: battery and range, charging, lock and openings, cabin
   temperature, where the car is parked, tyres, quick actions, recent activity.
   Values the car does not report are left out, never guessed.
+- **[Interactive 7X view](docs/USAGE.md#interactive-7x-controls)** shows
+  battery, range, charging, locks, Sentry and all four tyre pressures together.
+  Drag the Australian 7X in place to change angles. Select a marker to inspect
+  an opening or review an available command. The picture never sends a command.
 - **Controls**: central locking, flash, horn, Sentry, air conditioning with
   temperature and run time, heated steering wheel, windows, sunshade, boot and
   frunk release, charge port, start/stop charging, charge limit, charging
@@ -137,6 +141,8 @@ see what works on yours.
 | Install on your phone | Open the address in Chrome on Android > menu > **Install app** |
 | Get alerts on your phone | **Settings > Alerts > This device > Turn on** |
 | Lock, air conditioning, charging | **Controls**, or the quick actions on Home |
+| Check Sentry, openings and tyre warnings | Tap the car on **Home** to open **Controls** |
+| Choose your car’s colour | **Settings > Vehicle > Exterior colour**, then **Save vehicle** |
 | See what a command did | The command tracker at the bottom, or **Activity > Command audit** |
 | Charging history and costs | **Energy**; set your tariff in **Settings > Tariffs** |
 | Turn on Auto Sentry | Save a Home place (**Location > Add**), then **Settings > Automations** |

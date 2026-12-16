@@ -37,6 +37,7 @@ class CommandBody(BaseModel):
 class VehiclePatch(BaseModel):
     display_name: str | None = Field(default=None, max_length=60)
     battery_kwh: float | None = Field(default=None, ge=20, le=200)
+    artwork_colour: str | None = Field(default=None, max_length=60)
     colour: str | None = Field(default=None, max_length=60)
 
 
@@ -71,7 +72,11 @@ def vehicles(user=Depends(current_user), c: Ctx = Depends(ctx)):
 @router.patch("/vehicles/{vid}")
 def patch_vehicle(vid: int, body: VehiclePatch, user=Depends(require_role("admin")), c: Ctx = Depends(ctx)):
     vehicle_or_404(vid, c)
-    c.db.update("vehicles", "id", vid, {k: v for k, v in body.model_dump().items() if v is not None})
+    values = body.model_dump(exclude_none=True, exclude={"artwork_colour"})
+    if values:
+        c.db.update("vehicles", "id", vid, values)
+    if body.artwork_colour is not None:
+        c.db.set_setting(f"artwork_colour:{vid}", body.artwork_colour)
     return {"ok": True}
 
 
@@ -82,6 +87,7 @@ def state(vid: int, user=Depends(current_user), c: Ctx = Depends(ctx)):
     pending = c.service.in_flight(vid)
     return {
         "vehicle": {"id": v["id"], "name": v["display_name"], "model": v["model"], "colour": v["colour"],
+                    "artwork_colour": c.db.get_setting(f"artwork_colour:{vid}", ""),
                     "vin_masked": "..." + v["vin_last4"], "battery_kwh": v["battery_kwh"]},
         "state": st,
         "pending_command": c.service.command(pending["id"]) if pending else None,

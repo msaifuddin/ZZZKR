@@ -24,7 +24,9 @@ error codes you do not recognise) and check the server log.
 | A9 | Plug in at home | "Plugged in" within one poll, including while a scheduled charge waits; session starts when charging; "X h Y min until charged" while charging | Passed 29/11/2026 (scheduled midnight charge) |
 | A10 | Leave the server running overnight | No "Cloud sign-in failed" event; official app on the owner's phone still signed in | |
 | A11 | Diagnostics (Settings > Data and privacy) | Counts increase; no values in the payload shape | |
-| A12 | Home vehicle image | White 7X Performance picture | Passed |
+| A12 | Home vehicle image | Saved colour on Home and Controls, Automatic follows the recognised reported finish or Forest Green | |
+| A12a | Drag the car and select a marker | Angle changes in place, no vehicle command until an action is confirmed | |
+| A12b | Compare tyre readings and Sentry with Health and the official app | Four correctly labelled positions, matching units, shield shows reported state independently of Auto Sentry | |
 | A13 | Sentry state at home with sentry off | Health and Home show Sentry off | Passed 29/11/2026 (after the `vstdModeState` fix) |
 | A14 | Charge port lid while charging | "Open" | Passed 29/11/2026 |
 | A15 | Seat heating on in the official app, then refresh | Note which raw `*HeatDetail` value changes (to add seat heating status later) | |

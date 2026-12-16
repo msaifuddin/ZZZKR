@@ -1,13 +1,15 @@
 <script lang="ts">
-  // The app is built for the Zeekr 7X, so it shows one picture: a white 7X Performance.
-  import car7x from '../assets/zeekr-7x.webp';
+  import { app } from '../lib/store.svelte';
+  import { vehicleFinish } from '../lib/seven';
+  const v = $derived(app.data?.vehicle);
+  const finish = $derived(vehicleFinish(v?.artwork_colour, v?.colour));
 </script>
 
 <div class="hero">
-  <img src={car7x} width="960" height="392" alt="White Zeekr 7X Performance" />
+  <img src={finish.src} alt={'Zeekr 7X in '+finish.name}/>
 </div>
 
 <style>
-  .hero { position: relative; overflow: hidden; width: 100%; aspect-ratio: 2.45; }
-  img { display: block; width: 100%; height: auto; filter: drop-shadow(0 10px 10px rgb(0 0 0 / 22%)); }
+  .hero { overflow: hidden; width: 100%; aspect-ratio: 2.18; }
+  img { width: 100%; height: 100%; object-fit:cover; transform:scale(1.14); }
 </style>

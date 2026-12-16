@@ -79,8 +79,17 @@ mode, PWA) would have meant rewriting most of it anyway, so this project:
 
 The cloud adapter resolves supported series codes, including `appModelCode`,
 when the vehicle list omits the model name. The vehicle state API exposes the
-stored model. `frontend/src/components/CarHero.svelte`
-shows one bundled picture, a white 7X Performance, on Home and sign-in. The app
+stored model. Both APIs accept an admin-only `artwork_colour` in
+`PATCH /api/vehicles/{vid}` and expose it on the state response. The
+`artwork_colour:<vid>` setting is independent of the synced `colour`.
+An empty string restores automatic selection. No schema migration is required.
+
+`seven.ts` resolves the saved finish, reported finish and Forest Green fallback
+in that order. `Seven.svelte` blends local AU photos in place. The view uses
+the existing state poll, tyre units and command catalogue. It adds no vehicle
+requests on drag, zoom, marker selection or colour changes. `modes.sentry`
+supplies the shield. Per-wheel pressure and temperature flags come from
+`health.tyres`. Report time takes priority over fetch time. The app
 targets the Australian right-hand-drive 7X only: `normalize.SIDE_MAP` maps the
 car's driver fields to the front-right corner and there is no drive-side
 setting.

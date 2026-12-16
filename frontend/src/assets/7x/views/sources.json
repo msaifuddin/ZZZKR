@@ -1,0 +1,37 @@
+{
+  "black": [
+    "https://hw-fmp-file-platform-pub-prod-oss.obs.ap-southeast-3.myhuaweicloud.com:443/em-sgp-app/1/6ad9af3ee4b0a5ea7ad0c0e9.png",
+    "https://hw-fmp-file-platform-pub-prod-oss.obs.ap-southeast-3.myhuaweicloud.com:443/em-sgp-app/1/6ad9af3fe4b00ecf36fa2a8a.png",
+    "https://hw-fmp-file-platform-pub-prod-oss.obs.ap-southeast-3.myhuaweicloud.com:443/em-sgp-app/1/6ad9af3fe4b046c89412d36a.png",
+    "https://hw-fmp-file-platform-pub-prod-oss.obs.ap-southeast-3.myhuaweicloud.com:443/em-sgp-app/1/6ad9af3fe4b00ecf36fa2a8b.png",
+    "https://hw-fmp-file-platform-pub-prod-oss.obs.ap-southeast-3.myhuaweicloud.com:443/em-sgp-app/1/6ad9af3fe4b0acf558949fd6.png"
+  ],
+  "pearl": [
+    "https://hw-fmp-file-platform-pub-prod-oss.obs.ap-southeast-3.myhuaweicloud.com:443/em-sgp-app/1/6ad9af30e4b0a5eacf5fbefb.png",
+    "https://hw-fmp-file-platform-pub-prod-oss.obs.ap-southeast-3.myhuaweicloud.com:443/em-sgp-app/1/6ad9af31e4b0a5ea7ad0c0e8.png",
+    "https://hw-fmp-file-platform-pub-prod-oss.obs.ap-southeast-3.myhuaweicloud.com:443/em-sgp-app/1/6ad9af30e4b00ecf36fa2a89.png",
+    "https://hw-fmp-file-platform-pub-prod-oss.obs.ap-southeast-3.myhuaweicloud.com:443/em-sgp-app/1/6ad9af30e4b0a5eacf5fbefd.png",
+    "https://hw-fmp-file-platform-pub-prod-oss.obs.ap-southeast-3.myhuaweicloud.com:443/em-sgp-app/1/6ad9af30e4b0a5eacf5fbefc.png"
+  ],
+  "grey": [
+    "https://hw-fmp-file-platform-pub-prod-oss.obs.ap-southeast-3.myhuaweicloud.com:443/em-sgp-app/1/6ad9af36e4b046c88303602e.png",
+    "https://hw-fmp-file-platform-pub-prod-oss.obs.ap-southeast-3.myhuaweicloud.com:443/em-sgp-app/1/6ad9af37e4b020516da484d5.png",
+    "https://hw-fmp-file-platform-pub-prod-oss.obs.ap-southeast-3.myhuaweicloud.com:443/em-sgp-app/1/6ad9af37e4b020516da484d6.png",
+    "https://hw-fmp-file-platform-pub-prod-oss.obs.ap-southeast-3.myhuaweicloud.com:443/em-sgp-app/1/6ad9af37e4b0acf558949fd5.png",
+    "https://hw-fmp-file-platform-pub-prod-oss.obs.ap-southeast-3.myhuaweicloud.com:443/em-sgp-app/1/6ad9af37e4b046c88303602f.png"
+  ],
+  "green": [
+    "https://hw-fmp-file-platform-pub-prod-oss.obs.ap-southeast-3.myhuaweicloud.com:443/em-sgp-app/1/6ad9af48e4b00ecf36fa2a8c.png",
+    "https://hw-fmp-file-platform-pub-prod-oss.obs.ap-southeast-3.myhuaweicloud.com:443/em-sgp-app/1/6ad9af47e4b08e11716831b9.png",
+    "https://hw-fmp-file-platform-pub-prod-oss.obs.ap-southeast-3.myhuaweicloud.com:443/em-sgp-app/1/6ad9af48e4b0a5ea7ad0c0ea.png",
+    "https://hw-fmp-file-platform-pub-prod-oss.obs.ap-southeast-3.myhuaweicloud.com:443/em-sgp-app/1/6ad9af48e4b0a5ea7ad0c0eb.png",
+    "https://hw-fmp-file-platform-pub-prod-oss.obs.ap-southeast-3.myhuaweicloud.com:443/em-sgp-app/1/6ad9af48e4b046c883036030.png"
+  ],
+  "two-tone": [
+    "https://hw-fmp-file-platform-pub-prod-oss.obs.ap-southeast-3.myhuaweicloud.com:443/em-sgp-app/1/6ad9afbae4b0a5eacf5fbefe.png",
+    "https://hw-fmp-file-platform-pub-prod-oss.obs.ap-southeast-3.myhuaweicloud.com:443/em-sgp-app/1/6ad9afbae4b0acf558949fd8.png",
+    "https://hw-fmp-file-platform-pub-prod-oss.obs.ap-southeast-3.myhuaweicloud.com:443/em-sgp-app/1/6ad9afbae4b020516da484d7.png",
+    "https://hw-fmp-file-platform-pub-prod-oss.obs.ap-southeast-3.myhuaweicloud.com:443/em-sgp-app/1/6ad9afbae4b046c89412d36c.png",
+    "https://hw-fmp-file-platform-pub-prod-oss.obs.ap-southeast-3.myhuaweicloud.com:443/em-sgp-app/1/6ad9afb9e4b046c883036032.png"
+  ]
+}
