@@ -4,7 +4,7 @@
 
 import { SecretStore } from "./crypto";
 import { Database } from "./db";
-import { Dict, local, now, pyRound } from "./util";
+import { addDays, Dict, fromLocal, local, LocalParts, now, pyRound } from "./util";
 import { generateVapid, sendPush, VapidKeys } from "./webpush";
 
 export const RULES: Record<string, Dict> = {
@@ -28,6 +28,8 @@ export const RULES: Record<string, Dict> = {
   tyre_warning: { label: "Tyre pressure warning", group: "Health", events: ["tyre_warning"], enabled: true, cooldown: 720, bypass_quiet: true },
   telemetry_unavailable: { label: "Telemetry unavailable", group: "System", events: [], enabled: true, cooldown: 360, params: { hours: 6 } },
   cloud_auth_failed: { label: "Cloud sign-in failed", group: "System", events: ["cloud_auth_failed"], enabled: true, cooldown: 360 },
+  cloud_error: { label: "Cloud connection failing", group: "System", events: ["cloud_error"], enabled: true, cooldown: 60, bypass_quiet: true },
+  cloud_restored: { label: "Cloud connection restored", group: "System", events: ["cloud_restored"], enabled: true, cooldown: 60 },
   command_failed: { label: "Remote command failed or not confirmed", group: "System", events: ["command_failed"], enabled: true, cooldown: 1 },
 };
 
@@ -35,7 +37,12 @@ const DEFAULT_CHANNELS: Dict = {
   webhook: { enabled: false, url: "", secret: "" },
   webpush: { enabled: true },
 };
-const DEFAULT_QUIET = { enabled: true, start: "22:00", end: "07:00" };
+const DEFAULT_QUIET = { enabled: true, start: "22:00", end: "07:00", morning_summary: false };
+
+/** The quiet-hours summary is sent (or retried) for this long after quiet hours end, then skipped. */
+const SUMMARY_GRACE_S = 3 * 3600;
+const SUMMARY_RETRY_S = 600;
+const SUMMARY_LINES = 8;
 
 export function ensureRules(db: Database) {
   for (const [kind, meta] of Object.entries(RULES)) {
@@ -65,6 +72,35 @@ export function inQuietHours(quiet: Dict, ts = now()): boolean {
   return s < e ? s <= m && m < e : m >= s || m < e;
 }
 
+/** The last time quiet hours ended, and the time they ended the day before. */
+function lastQuietEnd(quiet: Dict, t: number): [number, number] {
+  const [h, m] = String(quiet.end ?? "07:00").split(":").map(Number);
+  const at = (d: LocalParts) => fromLocal(d.year, d.month, d.day, h, m);
+  const today = local(t);
+  const day = at(today) <= t ? today : addDays(today, -1);
+  return [at(day), at(addDays(day, -1))];
+}
+
+const cut = (s: string, max: number) => (s.length > max ? `${s.slice(0, max - 3)}...` : s);
+/** One line per different alert (repeats are counted), in the order they first happened. */
+function summaryBody(rows: Dict[]): string {
+  const seen = new Map<string, { title: string; first: number; n: number }>();
+  for (const r of rows) {
+    const key = JSON.stringify([r.vehicle_id, r.title]);
+    const e = seen.get(key);
+    if (e) e.n++;
+    else seen.set(key, { title: r.title, first: r.ts, n: 1 });
+  }
+  const all = [...seen.values()];
+  const lines = all.slice(0, SUMMARY_LINES).map((e) => {
+    const l = local(e.first);
+    const time = `${String(l.hour).padStart(2, "0")}:${String(l.minute).padStart(2, "0")}`;
+    return `${time} ${cut(e.title, 100)}${e.n > 1 ? ` (${e.n} times)` : ""}`;
+  });
+  if (all.length > SUMMARY_LINES) lines.push(`and ${all.length - SUMMARY_LINES} more in Activity`);
+  return lines.join("\n");
+}
+
 const f0 = (v: number) => pyRound(v).toFixed(0);
 function eventBody(ev: Dict): string {
   const d = ev.detail || {};
@@ -74,6 +110,7 @@ function eventBody(ev: Dict): string {
   if (d.pressure_kpa !== null && d.pressure_kpa !== undefined) parts.push(`${f0(d.pressure_kpa)} kPa`);
   if (d.voltage !== null && d.voltage !== undefined) parts.push(`${d.voltage.toFixed(1)} V`);
   if (d.distance_m !== null && d.distance_m !== undefined) parts.push(d.distance_m >= 1000 ? `moved about ${(d.distance_m / 1000).toFixed(1)} km` : `moved about ${d.distance_m} m`);
+  if (d.down_for_s !== null && d.down_for_s !== undefined) parts.push(`Down for about ${Math.max(1, pyRound(d.down_for_s / 60))} min`);
   if (d.message) parts.push(String(d.message));
   return parts.join(", ") || ev.title;
 }
@@ -86,10 +123,21 @@ export class Notifier {
     ensureRules(db);
   }
 
-  async channels(): Promise<Dict> {
+  private channelSettings(): Dict {
     const saved = this.db.getSetting("notify_channels", {}) || {};
     const out = JSON.parse(JSON.stringify(DEFAULT_CHANNELS));
     for (const [k, v] of Object.entries(saved)) if (out[k] && v && typeof v === "object") Object.assign(out[k], v);
+    return out;
+  }
+
+  /** Is there anything to send to right now? */
+  private hasChannel(): boolean {
+    const ch = this.channelSettings();
+    return !!(ch.webhook.enabled && ch.webhook.url) || !!(ch.webpush.enabled && this.db.one("SELECT id FROM push_subscriptions LIMIT 1"));
+  }
+
+  async channels(): Promise<Dict> {
+    const out = this.channelSettings();
     const secret = (await this.store.get("notify_channel_secrets")) || {};
     if (secret.webhook_secret) out.webhook.secret = secret.webhook_secret;
     return out;
@@ -130,23 +178,58 @@ export class Notifier {
     const rule = kind !== "test" ? this.rule(kind) : { enabled: 1, cooldown_min: 0, bypass_quiet: 1 };
     if (!rule || (!rule.enabled && !force)) return "disabled";
     const t = now();
+    const quiet = !force && !rule.bypass_quiet && inQuietHours(this.quiet(), t);
     if (!force) {
-      // Within the rule's cooldown: already sent, suppressed or with nothing to send to. And for condition
-      // rules (re-checked on every poll), whatever the cooldown (even 0): a failed, unfinished, undeliverable
-      // or quiet-hours attempt is retried after 10 minutes at most, so a persisting condition never floods
-      // the history. Event rules (each alert is a new event) are not held back by that.
+      // The cooldown counts per vehicle. An alert that was sent holds back repeats for the whole cooldown.
+      // One that never reached anyone only holds back another that would not reach anyone either (so the
+      // history is not flooded): "quiet" while quiet hours last, "no_channel" while there is none.
+      // Condition rules (re-checked on every poll) also wait 10 minutes after a failed or unfinished
+      // attempt, and between history entries when the cooldown is 0. Event rules (each alert is a new
+      // event) are not held back by that.
+      const held = quiet ? ["sent", "quiet"] : this.hasChannel() ? ["sent"] : ["sent", "no_channel"];
+      const retry = ["sending", "failed", ...held.filter((s) => s !== "sent")];
+      const list = (v: string[]) => v.map((s) => `'${s}'`).join(", ");
       const cooldownCut = rule.cooldown_min > 0 ? t - rule.cooldown_min * 60 : t + 1;
       const condition = kind in RULES && !(RULES[kind].events || []).length;
-      const recent = this.db.one("SELECT id FROM notification_log WHERE rule_kind = ? AND dedupe_key = ? AND "
-        + "((ts > ? AND status IN ('sent', 'quiet', 'no_channel')) OR (ts > ? AND status IN ('sending', 'failed', 'no_channel', 'quiet')))",
-        kind, dedupeKey, cooldownCut, condition ? t - 600 : t + 1);
+      const recent = this.db.one("SELECT id FROM notification_log WHERE rule_kind = ? AND dedupe_key = ? AND vehicle_id IS ? AND "
+        + `((ts > ? AND status IN (${list(held)})) OR (ts > ? AND status IN (${list(retry)})))`,
+        kind, dedupeKey, vid, cooldownCut, condition ? t - 600 : t + 1);
       if (recent) return "duplicate";
     }
-    if (!force && !rule.bypass_quiet && inQuietHours(this.quiet(), t)) {
+    if (quiet) {
       this.db.insert("notification_log", { ts: t, vehicle_id: vid, rule_kind: kind, dedupe_key: dedupeKey, title, body, status: "quiet" });
       return "quiet";
     }
     const logId = this.db.insert("notification_log", { ts: t, vehicle_id: vid, rule_kind: kind, dedupe_key: dedupeKey, title, body, status: "sending" });
+    this.pending.push(this.deliver(logId, title, body).catch(() => undefined));
+    return "sent";
+  }
+
+  /**
+   * Once after quiet hours end: one message listing the alerts they held back (quiet_hours.morning_summary,
+   * off by default). Call it on every alarm, before the pending deliveries are awaited; it does nothing
+   * unless a summary is due. Returns "sent" when a delivery was started, else null.
+   */
+  checkSummary(t = now()): string | null {
+    const quiet = this.quiet();
+    if (!quiet.enabled || quiet.morning_summary !== true || inQuietHours(quiet, t)) return null;
+    const [end, previousEnd] = lastQuietEnd(quiet, t);
+    if (!(t >= end && t - end <= SUMMARY_GRACE_S)) return null;
+    if (this.db.getRuntime<Dict>("quiet_summary", {}).done === end) return null;
+    const done = () => { this.db.setRuntime("quiet_summary", { done: end }); return null; };
+    const key = `summary:${end}`;
+    const last = this.db.one("SELECT ts, status FROM notification_log WHERE rule_kind = 'quiet_summary' AND dedupe_key = ? ORDER BY ts DESC LIMIT 1", key);
+    if (last?.status === "sent") return done();
+    if (last && last.ts > t - SUMMARY_RETRY_S) return null; // being delivered, or failed a moment ago
+    if (!this.hasChannel()) return null;
+    // Alerts older than the last delivered summary were in it (matters when the quiet hours are changed).
+    const after = this.db.scalar("SELECT MAX(id) FROM notification_log WHERE rule_kind = 'quiet_summary' AND status = 'sent'") ?? 0;
+    const rows = this.db.query("SELECT ts, vehicle_id, title FROM notification_log WHERE id > ? AND ts >= ? AND ts <= ? AND status = 'quiet' ORDER BY ts, id",
+      after, previousEnd, t);
+    if (!rows.length) return done();
+    const title = `${rows.length} alert${rows.length === 1 ? "" : "s"} during quiet hours`;
+    const body = summaryBody(rows);
+    const logId = this.db.insert("notification_log", { ts: t, rule_kind: "quiet_summary", dedupe_key: key, title, body, status: "sending" });
     this.pending.push(this.deliver(logId, title, body).catch(() => undefined));
     return "sent";
   }

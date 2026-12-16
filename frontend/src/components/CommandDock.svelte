@@ -15,6 +15,7 @@
   const stages = $derived.by((): { label: string; st: Stage }[] => {
     if (!c) return [];
     const s = c.status;
+    if (s === 'unknown') return [];
     const sent: Stage = s === 'sending' ? 'busy' : s === 'error' ? 'fail' : 'ok';
     const accepted: Stage = s === 'sending' ? 'todo' : s === 'rejected' || s === 'error' ? 'fail' : 'ok';
     let confirmed: Stage = 'todo';
@@ -39,9 +40,10 @@
       rejected: 'Rejected by the cloud',
       error: 'Could not send',
       done: 'Sent - the car does not report this action',
+      unknown: 'Result unknown',
     }[c.status] ?? c.status;
   });
-  const tone = $derived(!c ? '' : c.status === 'verified' || c.status === 'done' ? 'good' : c.status === 'not_verified' ? 'warn' : c.status === 'rejected' || c.status === 'error' ? 'crit' : 'busy');
+  const tone = $derived(!c ? '' : c.status === 'verified' || c.status === 'done' ? 'good' : c.status === 'not_verified' || c.status === 'unknown' ? 'warn' : c.status === 'rejected' || c.status === 'error' ? 'crit' : 'busy');
 </script>
 
 {#if c}
@@ -64,6 +66,7 @@
       {/each}
     </ol>
     {#if c.message && (tone === 'warn' || tone === 'crit')}<div class="msg">{c.message}</div>{/if}
+    {#if c.status === 'unknown'}<button class="btn sm" style="margin-top:10px" onclick={() => app.checkAgain()}><Icon name="refresh" size={16} />Check result</button>{/if}
   </div>
 {/if}
 

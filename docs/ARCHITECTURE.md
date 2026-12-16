@@ -123,3 +123,18 @@ driving and parking transitions as sampled trips.
   includes auth headers.
 - Exports leave out coordinates unless asked; diagnostics show field names
   and types only.
+
+## Parking and notification state
+
+The poller distinguishes a fetch time from the vehicle report time. Auto
+Sentry counts only distinct reports toward a stop. A large trusted GPS jump
+while unplugged can invalidate earlier parking evidence even without an
+odometer change. An uncertain safe arrival can block arming. Only a confirmed
+safe arrival supports automatic disarming. The decision log records changes
+and evidence without coordinates. The charge tracker can reuse a remembered
+place while location history is disabled.
+
+The regular alarm or poll loop also checks cached report ages during cloud
+backoff. Quiet-hour summaries use the delivery log. They are optional and
+group suppressed alerts across vehicles. The browser backs off on failed
+command status reads and never replays a command to resolve an unknown result.

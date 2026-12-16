@@ -150,7 +150,7 @@ class ChargeTracker:
         return row
 
     def update(self, vehicle_id: int, state: dict, battery_kwh: float, places: list[dict], tariffs: dict,
-               keep_location: bool = True) -> dict | None:
+               keep_location: bool = True, remembered: dict | None = None) -> dict | None:
         """Advance the charge session for a new state. Returns a closed session, if one ended."""
         s = state["sections"]
         cstate = s["charging"]["state"]
@@ -159,9 +159,9 @@ class ChargeTracker:
         ts = s["charging"]["reported_at"] or state["fetched_at"]
         active = self.active(vehicle_id)
         if cstate == "charging" and soc is not None:
+            lat, lon = s["location"]["lat"], s["location"]["lon"]
+            place = remembered or match_place(lat, lon, places)
             if active is None:
-                lat, lon = s["location"]["lat"], s["location"]["lon"]
-                place = match_place(lat, lon, places)
                 if not keep_location:
                     lat = lon = None  # the place match above is kept; the coordinates are not stored
                 self.db.insert("charge_sessions", {
@@ -171,6 +171,8 @@ class ChargeTracker:
                     "samples": json.dumps([{"ts": ts, "soc": soc, "p": power}]),
                 })
                 return None
+            if not active.get("place_id") and place and (remembered or s["location"].get("trusted") is True):
+                self.db.update("charge_sessions", "id", active["id"], {"place_id": place["id"], "place_name": place["name"]})
             samples = active["samples"]
             if not samples or ts - samples[-1]["ts"] >= 30:
                 samples.append({"ts": ts, "soc": soc, "p": power})

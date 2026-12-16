@@ -179,3 +179,17 @@ so restore before Access is turned on for the new Worker. Step by step:
 Measured on the live car: 0 to 3 ms CPU per request and per alarm (limit 10 ms).
 About 1,500 alarm runs a day when parked (one a minute for the condition rules),
 far under the 100,000 daily requests.
+
+## Release checks and recovery
+
+Run `npm run deploy` from this folder. The script checks types and tests for
+the Worker and web app, runs pytest when the backend virtual environment is
+installed, and builds the frontend before calling Wrangler. To test locally
+without publishing, use the [repository test commands](../README.md#tests).
+
+The scheduled and manual R2 writers share one lock. Each new run has a
+unique UTC prefix. Use the complete folder name with the current
+[restore tool](../docs/BACKUP_RESTORE.md). Older folders remain readable.
+
+For Auto Sentry evidence, adaptive polling, alerts and garage behaviour,
+see the [usage guide](../docs/USAGE.md#auto-sentry-at-home-and-away).

@@ -110,7 +110,7 @@ export class ChargeTracker {
     return row;
   }
 
-  update(vid: number, state: Dict, batteryKwh: number, places: Dict[], tariffs: Dict, keepLocation = true): Dict | null {
+  update(vid: number, state: Dict, batteryKwh: number, places: Dict[], tariffs: Dict, keepLocation = true, remembered?: Dict | null): Dict | null {
     const s = state.sections;
     const cstate = s.charging.state;
     const soc = s.battery.soc;
@@ -118,8 +118,10 @@ export class ChargeTracker {
     const ts = s.charging.reported_at || state.fetched_at;
     const active = this.active(vid);
     if (cstate === "charging" && soc !== null) {
+      // Keep the original charging site throughout the session. Resolve an unknown arrival
+      // if later readings at the same stop identify a saved place, even with history disabled.
+      const place = remembered ?? matchPlace(s.location.lat, s.location.lon, places);
       if (!active) {
-        const place = matchPlace(s.location.lat, s.location.lon, places);
         // The place match is kept; the coordinates are only stored when location history is on.
         const lat = keepLocation ? s.location.lat : null, lon = keepLocation ? s.location.lon : null;
         this.db.insert("charge_sessions", {
@@ -134,6 +136,8 @@ export class ChargeTracker {
         if (samples.length > 600) samples = samples.filter((_, i) => i % 2 === 0);
       }
       this.db.update("charge_sessions", "id", active.id, {
+        ...(!active.place_id && place && (remembered || s.location.trusted === true)
+          ? { place_id: place.id, place_name: place.name } : {}),
         end_soc: soc, max_power_kw: Math.max(active.max_power_kw || 0, power || 0), samples: JSON.stringify(samples),
       });
       return null;

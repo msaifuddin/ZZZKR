@@ -1,5 +1,5 @@
 // Minimal history router. Pages are top-level paths; query strings carry filters.
-export const routes = ['/', '/controls', '/energy', '/trips', '/map', '/health', '/activity', '/settings', '/more'] as const;
+export const routes = ['/', '/controls', '/energy', '/trips', '/map', '/health', '/activity', '/automation-history', '/settings', '/more'] as const;
 export type Route = (typeof routes)[number] | '/login' | '/setup';
 
 /** Scroll to #id once the page has rendered it (cards can appear after their data loads). */

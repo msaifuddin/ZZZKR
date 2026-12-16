@@ -322,6 +322,7 @@ export class App {
       const q = c.url.searchParams;
       let sql = "SELECT * FROM events WHERE (vehicle_id = ? OR vehicle_id IS NULL) AND ts < ?";
       const params: any[] = [vid, Number(q.get("before")) || now() + 1];
+      if (!u.can_view_location) sql += " AND kind NOT IN ('auto_sentry','auto_sentry_decision','place_arrived','place_left')";
       const cats = (q.get("category") || "").split(",").filter(Boolean);
       if (cats.length) { sql += ` AND category IN (${cats.map(() => "?").join(",")})`; params.push(...cats); }
       if (q.get("severity")) { sql += " AND severity = ?"; params.push(q.get("severity")); }
@@ -410,7 +411,9 @@ export class App {
       const [, kind, fmt] = m!;
       const since = now() - (RANGES[c.url.searchParams.get("range") || "all"] ?? RANGES["30d"]);
       const keepLoc = c.url.searchParams.get("include_location") === "true" && u.can_view_location;
-      const rows = this.db.query(EXPORTS[kind], vid, since, now()).map((r) => {
+      const rows = this.db.query(EXPORTS[kind], vid, since, now())
+        .filter((r) => kind !== "events" || u.can_view_location || !["place_arrived", "place_left", "auto_sentry", "auto_sentry_decision"].includes(r.kind))
+        .map((r) => {
         for (const col of Object.keys(r)) if (LOC.has(col) && !keepLoc) delete r[col];
         for (const col of TIME) if (col in r && r[col] !== null) r[`${col}_local`] = fmtLocal(r[col]);
         return r;
@@ -505,7 +508,7 @@ export class App {
       const vid = +c.params[0];
       this.vehicleOr404(vid);
       const st = this.svc.automations!.status(vid);
-      if (!c.user!.can_view_location) { st.nearest_safe_place = null; st.zone = st.zone === "unknown" ? "unknown" : "hidden"; }
+      if (!c.user!.can_view_location) { st.nearest_safe_place = null; st.last_decision = null; st.zone = st.zone === "unknown" ? "unknown" : "hidden"; }
       return { auto_sentry: st, places: this.svc.places().length };
     });
     on("PUT", "/api/automations/auto-sentry", async (c) => {
@@ -597,7 +600,9 @@ export class App {
       await this.role(c, "admin");
       const enabled = optBool(c.body.enabled, "enabled");
       if (enabled === null) bad(422, "enabled is required");
-      this.db.setSetting("quiet_hours", { enabled, start: hhmm(c.body.start, "start"), end: hhmm(c.body.end, "end") });
+      // Left out (an older page): keep the saved choice.
+      const summary = optBool(c.body.morning_summary, "morning_summary") ?? this.notifier.quiet().morning_summary === true;
+      this.db.setSetting("quiet_hours", { enabled, start: hhmm(c.body.start, "start"), end: hhmm(c.body.end, "end"), morning_summary: summary });
       return { ok: true };
     });
     on("POST", "/api/notifications/test", async (c) => {

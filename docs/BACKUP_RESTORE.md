@@ -11,7 +11,10 @@ Zeekr account and app keys (these stay encrypted with your `DATA_KEY`).
 If you installed with backups (the default), the Worker writes an encrypted
 backup to your R2 bucket (`<name>-backups`) once a day and keeps the newest
 30. Each backup is a folder named with the date and time in UTC, for example
-`zzzkr-20261129-0753/`. You can see them in the Cloudflare dashboard under
+`zzzkr-20300101-010203456-0123456789abcdef0123456789abcdef/`. The suffix separates
+runs started at the same time. The restore tool also accepts older names such
+as `zzzkr-20261129-0753/`. Use the full folder name without the trailing slash
+for `--run`. Only completed backups have a `manifest.json`. You can see them in the Cloudflare dashboard under
 **R2 Object Storage > <name>-backups**.
 
 They are encrypted with your backup public key. Only

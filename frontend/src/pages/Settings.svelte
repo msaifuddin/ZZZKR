@@ -36,7 +36,9 @@
   let loadError = $state('');
   async function load() {
     try {
-      st = await get('/api/settings');
+      const r = await get('/api/settings');
+      r.quiet_hours.morning_summary = r.quiet_hours.morning_summary === true; // off unless the server says it is on
+      st = r;
       loadError = '';
     } catch (e) {
       loadError = (e as Error).message;
@@ -54,6 +56,23 @@
       app.toast((e as Error).message, 'crit');
       return false;
     }
+  }
+
+  async function setMorningSummary(v: boolean) {
+    const before = { ...st.quiet_hours };
+    st.quiet_hours.morning_summary = v; // keep the switch and the data in step, so a failed save moves it back
+    try {
+      await put('/api/notifications/quiet', st.quiet_hours);
+    } catch (e) {
+      st.quiet_hours = before;
+      app.toast((e as Error).message, 'crit');
+      return;
+    }
+    await load();
+    if (loadError) return;
+    // A server without this setting accepts the request but drops the field.
+    if (st.quiet_hours.morning_summary === v) app.toast('Saved.', 'good');
+    else app.toast('Not saved: this server does not support the morning summary yet. Update the server first.', 'warn');
   }
 
   // General -----------------------------------------------------------------
@@ -483,13 +502,15 @@
         </section>
         <section class="card">
           <h2 class="h3">Quiet hours</h2>
-          <p class="hint">Alerts are suppressed during quiet hours (logged, not sent later) unless a rule is set to break through.</p>
+          <p class="hint">Alerts are suppressed during quiet hours (logged, not sent one by one later) unless a rule is set to break through.</p>
           <div class="line"><span>Enabled</span><Toggle checked={st.quiet_hours.enabled} onchange={(v) => save('/api/notifications/quiet', { ...st.quiet_hours, enabled: v })} label="Quiet hours" /></div>
           <div class="grid-2">
             <div class="field"><label for="qs">From</label><input id="qs" class="input" type="time" bind:value={st.quiet_hours.start} /></div>
             <div class="field"><label for="qe">Until</label><input id="qe" class="input" type="time" bind:value={st.quiet_hours.end} /></div>
           </div>
           <button class="btn sm" style="margin-top:10px" onclick={() => save('/api/notifications/quiet', st.quiet_hours)}>Save</button>
+          <div class="line last"><span>Morning summary<span class="hint block">When quiet hours end, send one message listing the alerts they held back. Nothing is sent if there were none.</span></span>
+            <Toggle checked={st.quiet_hours.morning_summary} disabled={!st.quiet_hours.enabled} onchange={setMorningSummary} label="Morning summary" /></div>
         </section>
         <section class="card">
           <h2 class="h3">Alert rules</h2>
@@ -534,12 +555,13 @@
               <div class="list-item"><span style="flex:1" class="small">{auto.override_until ? `Paused after a manual change until ${fmtDateTime(auto.override_until)}` : `Waiting to retry until ${fmtDateTime(auto.retry_after)}`}</span>
                 {#if app.canControl}<button class="btn sm" onclick={async () => { await post(`/api/vehicles/${app.vehicleId}/automations/auto-sentry/resume`); loadAuto(); }}>Resume now</button>{/if}</div>
             {/if}
+            <a class="list-item histlink" href="/automation-history" use:link><Icon name="clock" size={18} /><span style="flex:1">Automation history<span class="hint block">Why Auto Sentry acted or waited, and the evidence</span></span><Icon name="chevron" size={16} /></a>
           </div>
         </section>
         {#if isAdmin}
           <section class="card">
             <h2 class="h3">Safe places</h2>
-            <p class="hint">Sentry stays off at these kinds of saved place. Manage places on the Location page.</p>
+            <p class="hint">Auto Sentry avoids arming at these places. An uncertain arrival keeps the current mode. Manage places on the Location page.</p>
             <div class="chips">
               {#each [['home', 'Home'], ['work', 'Work'], ['favourite', 'Favourites'], ['charger', 'Chargers']] as [k, label]}
                 <button class="chip" class:on={autoCfg.safe_kinds.includes(k)} onclick={() => toggleKind(k)}>{#if autoCfg.safe_kinds.includes(k)}<Icon name="check" size={14} />{/if}{label}</button>
@@ -551,7 +573,7 @@
                 <div class="unit-in"><input id="am" class="input" type="number" inputmode="numeric" min="20" max="500" value={autoCfg.margin_m} onchange={(e) => saveAuto({ margin_m: +(e.target as HTMLInputElement).value })} /><span>m</span></div></div>
               <div class="setrow"><label for="asoc"><span>Do not arm below battery</span><span class="hint">Sentry keeps the cameras running and uses battery while parked.</span></label>
                 <div class="unit-in"><input id="asoc" class="input" type="number" inputmode="numeric" min="0" max="80" value={autoCfg.min_soc} onchange={(e) => saveAuto({ min_soc: +(e.target as HTMLInputElement).value })} /><span>%</span></div></div>
-              <div class="setrow"><label for="ap"><span>Wait after parking</span><span class="hint">Keep at 2 minutes or more: the car can briefly report parked and locked at traffic lights.</span></label>
+              <div class="setrow"><label for="ap"><span>Wait after parking</span><span class="hint">Even at zero, arming needs a lock change while parked or two parked reports at least a minute apart. A longer wait helps at traffic lights.</span></label>
                 <div class="unit-in"><input id="ap" class="input" type="number" inputmode="numeric" min="0" max="60" value={autoCfg.min_parked_min} onchange={(e) => saveAuto({ min_parked_min: +(e.target as HTMLInputElement).value })} /><span>min</span></div></div>
               <div class="setrow"><label for="ao"><span>Stand back after a manual change</span><span class="hint">If sentry is changed by hand, Auto Sentry waits this long.</span></label>
                 <div class="unit-in"><input id="ao" class="input" type="number" inputmode="numeric" min="0" max="168" value={autoCfg.override_hours} onchange={(e) => saveAuto({ override_hours: +(e.target as HTMLInputElement).value })} /><span>h</span></div></div>
@@ -847,6 +869,9 @@
   .tabs button.on :global(.ico) { color: var(--accent); }
   .panel { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
   .line { display: flex; justify-content: space-between; align-items: center; gap: 14px; padding: 12px 0; border-bottom: 1px solid var(--hairline); }
+  .line.last { border-bottom: 0; padding-bottom: 0; }
+  .block { display: block; margin-top: 2px; }
+  .histlink { color: var(--text); }
   .sub { font-size: 12px; font-weight: 650; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-3); margin: 18px 0 4px; }
   .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
   .rule { display: flex; justify-content: space-between; align-items: center; gap: 14px; padding: 10px 0; border-bottom: 1px solid var(--hairline); }

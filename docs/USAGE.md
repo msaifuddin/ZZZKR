@@ -3,8 +3,8 @@
 A page-by-page tour. The screenshots use the built-in demo with made-up data
 (a car parked in central Sydney); your app shows your car.
 
-ZZZKR reads the car through the Zeekr cloud every few minutes (10 minutes when
-parked, faster while driving, charging or with the air conditioning on). Every
+ZZZKR reads the car through the Zeekr cloud. The interval varies with vehicle
+activity and [Auto Sentry](#polling-and-alerts). Every
 card shows how fresh its data is: a green dot is recent; hover or tap it for
 the exact time. **Refresh** (top right on Home) asks the cloud straight away.
 Values the car does not report are left out rather than guessed.
@@ -114,54 +114,72 @@ the Zeekr cloud.
 
 ![Automations](screenshots/automations-desktop.png)
 
-**Auto Sentry** turns Sentry on when the car is parked and locked away from
-your safe places, and off when you park at one. It needs at least one saved
-place (Location > Add, for example Home). Safeguards:
+### Auto Sentry at home and away
 
-- a margin outside each place where nothing changes, so parking at the edge
-  does not flip it;
-- a wait after parking (2 minutes by default). Keep it at 2 minutes or more:
-  in traffic the car can send a single "parked, speed 0, locked" report (it
-  locks itself while driving), and with no wait Auto Sentry would try to arm
-  at a red light;
-- no arming below a battery minimum, or while the battery level is not
-  reported;
-- if you change Sentry yourself, it leaves that stop alone (until the car
-  drives somewhere else, or for the time you set);
-- it only acts on a car report at most 5 minutes old;
-- if the car does not confirm, it retries after 1 minute, then 5 minutes,
-  then gives up for that stop, and tells you.
+Save Home under **Location > Add**, then select its place type in **Settings >
+Automations**. Open **Automation history** to see each change of decision, the
+reported zone, GPS confidence, odometer, cable, lock and report age. Older
+entries may lack some of these fields. Activity shows command confirmations.
 
-### No mobile signal (underground car parks)
+A parked car inside a saved safe place can stay protected from GPS drift
+even when the position is marked unreliable. Uncertain evidence keeps the
+current Sentry mode. Disarming needs stronger evidence and the disarm setting.
+A drive or odometer change ends protection. Without a continuous cable
+connection, a trusted position over 500 m beyond the safe boundary also
+ends it. Charging elsewhere still allows arming. The app remembers the stop
+across restarts. It cannot guarantee protection if it never sees the car
+inside the saved area.
 
-Every remote command goes from the app through Zeekr's servers to the car over
-its mobile data connection. With no signal (for example a basement car park)
-the car can not receive "Sentry on" and usually can not report that it parked,
-so **Auto Sentry can not arm it there**. Nothing on the app side can change
-that.
+Away from safe places, the car must be stationary, parked and locked.
+Arming needs either an unlocked parked report followed by a newer locked
+report, or parked reports at least a minute apart. The reports must also
+span the configured wait (default two minutes). Zero wait permits arming
+on the lock transition. Repeated copies of one report never prove a stop.
+A longer wait helps at long traffic lights.
 
-Instead you get a reminder: if the car's last report shows it driving, or
-parked and locked, away from your safe places with Sentry off, and then no new
-report arrives for 5 minutes, ZZZKR sends **"Sentry not on"** (once per stop,
-also during quiet hours). Your phone shows it when it is back in signal. Turn
-Sentry on in the car before you walk away if you park somewhere without
-signal. The reminder uses only the status reads ZZZKR already makes, no extra
-requests to Zeekr. Turn it off in **Settings > Alerts** ("Sentry not on: car
-stopped reporting away from safe places"). Cloudflare version only.
+The safety margin holds the current mode. A manual change pauses automation
+for that stop until the configured timeout or a new drive. A positive
+battery minimum requires a known charge level at or above it. Failed
+attempts back off. Check **Activity > Command audit** for the actual result.
 
-### Timing (Cloudflare version)
+### Underground parking and delayed reports
 
-With Auto Sentry on, ZZZKR reads the Sentry state again when the car arrives
-and reads the car every 30 seconds for the first 3 minutes after parking (the
-car itself reports about once a minute), so Sentry arms soon after the wait.
+When GPS is unavailable, the last trusted position can support arming if
+the odometer has advanced at most 1 km and the distance from every safe
+boundary exceeds the margin plus travel and 1.1 km for uncertainty.
+A conflicting reading near a safe place blocks that fallback. It cannot
+justify turning Sentry off.
 
-If GPS drops out (for example under a roof) but the car still has mobile data,
-it can still arm using a trusted position from the last five minutes, held in
-memory. It needs a car report from the last 90 seconds and a valid odometer,
-and that position must be farther from every safe place than the margin plus
-the distance driven since plus 1.1 km (odometer rounding and GPS error). A
-position in or near a safe place blocks this. It never turns Sentry off on
-such a guessed position. A Worker restart forgets the stored position.
+After five minutes without a new report, arming needs evidence of at
+least two minutes parked. A server read older than 20 minutes or a vehicle
+report older than six hours prevents action. A sleeping car may still
+receive a command. A disconnected car may miss it. On Cloudflare the
+**Sentry not on** reminder can break through quiet hours when reports
+stop away from saved places. Verify the mode yourself if coverage is poor.
+
+### Polling and alerts
+
+With Auto Sentry enabled, the app checks about every 30 seconds for up to
+three minutes after observed parking with Sentry off or a recent unlock.
+Driving defaults to one minute. Settled parking and charging generally use
+at most five minutes, or ten minutes at Home from 10 pm to 7 am Sydney time
+when not charging and Sentry is off. Faster settings and error backoff can
+change these intervals. A short drive can still fall between checks.
+
+**Settings > Alerts > Morning summary** is optional and off by default.
+It groups suppressed alerts after quiet hours end. Some conditions may
+already have cleared. Cloud connection failures after three failed polls
+can break through quiet hours by default. Recovery has a separate rule.
+A quiet vehicle and a failing connection are tracked separately.
+
+If command checks repeatedly fail, the app shows **Result unknown**.
+**Check result** reads the command record without sending the command again.
+Verify the vehicle state before issuing another command.
+
+Charging estimates keep the place identified when charging starts. A
+remembered garage stop can prevent drifting GPS from selecting public
+rates. A later match can fill in a missing place. Existing closed sessions
+are unchanged.
 
 ## Settings
 

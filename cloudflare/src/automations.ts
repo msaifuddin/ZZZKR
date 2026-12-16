@@ -63,24 +63,42 @@ export class Automations {
     if (!cfg.enabled) { mem.fix = null; mem.safe = null; }
     else {
       const odo = Number.isFinite(health.odometer) ? health.odometer : null;
-      if (driving.state === "driving") mem.safe = null;
-      if (loc.trusted === false || loc.lat == null || loc.lon == null) {
-        // An untrusted position near a safe place contradicts "clearly away": do not rely on the old fix.
-        if (loc.lat != null && loc.lon != null && this.zone(loc.lat, loc.lon, cfg)[0] !== "outside") mem.fix = null;
-      } else {
-        mem.fix = null;
-        if (loc.trusted === true && odo !== null && Number.isFinite(loc.reported_at)
-            && Math.abs(loc.lat) <= 90 && Math.abs(loc.lon) <= 180 && (loc.lat || loc.lon)
-            && Math.abs(st.reported_at - loc.reported_at) <= 10) {
-          mem.fix = { lat: loc.lat, lon: loc.lon, at: loc.reported_at, odo };
-          const [zone, place] = this.zone(loc.lat, loc.lon, cfg);
-          if (driving.state === "parked" && zone === "inside" && place) mem.safe = { place_id: place.id ?? null, odo };
-          // Garage drift is 100-150 m; a trusted position far beyond that means the car really moved
-          // (a short trip may not change the whole-kilometre odometer).
-          const home = mem.safe ? this.svc.places().find((p: Dict) => p.id === mem.safe.place_id) : null;
-          if (mem.safe && (!home || haversineM(loc.lat, loc.lon, home.lat, home.lon) - home.radius_m > SAFE_DRIFT_M)) mem.safe = null;
-        }
+      const plugged = st.sections.charging?.plugged === true;
+      if (driving.state === "driving" || Math.abs(driving.speed ?? 0) > 0 ||
+          (mem.safe && odo !== null && (odo < mem.safe.odo || odo - mem.safe.odo >= 0.5))) mem.safe = null;
+      if (mem.safe && !plugged) delete mem.safe.plugged;
+      const valid = Number.isFinite(loc.lat) && Number.isFinite(loc.lon) &&
+        Math.abs(loc.lat) <= 90 && Math.abs(loc.lon) <= 180 && (loc.lat !== 0 || loc.lon !== 0);
+      const current = valid && Number.isFinite(loc.reported_at) && Number.isFinite(st.reported_at)
+        && Math.abs(st.reported_at - loc.reported_at) <= 10;
+      const [zone, place] = valid ? this.zone(loc.lat, loc.lon, cfg) : ["unknown", null];
+      if (current && loc.trusted === true && mem.fix && !plugged && driving.state === "parked"
+          && loc.reported_at > mem.fix.at && haversineM(loc.lat, loc.lon, mem.fix.lat, mem.fix.lon) > SAFE_DRIFT_M) {
+        // A short drive can fit between polls without changing a whole-kilometre odometer.
+        // Discard the previous stop's evidence, but keep any manual pause.
+        mem.parked_since = null;
+        mem.parked_report_since = null;
+        mem.unlocked_report = null;
       }
+      if (loc.trusted === true && valid) {
+        mem.fix = current && odo !== null ? { lat: loc.lat, lon: loc.lon, at: loc.reported_at, odo } : null;
+      } else if (valid && zone !== "outside") {
+        mem.fix = null; // A position near Home contradicts the previous away fix.
+      }
+
+      // An uncertain arrival can veto arming, never justify disarming or become a trusted GPS fix.
+      // Keep that distinction across restarts and when a later garage reading drifts outside.
+      if (current && odo !== null && driving.state === "parked" && (driving.speed ?? 0) === 0
+          && zone === "inside" && place) {
+        const confirmed = loc.trusted === true || (mem.safe && mem.safe.place_id === place.id && !mem.safe.uncertain);
+        mem.safe = { place_id: place.id ?? null, odo, uncertain: !confirmed };
+      }
+      if (mem.safe && current && loc.trusted === true && !mem.safe.plugged) {
+        // A short trip may not change the whole-kilometre odometer.
+        const home = this.svc.places().find((p: Dict) => p.id === mem.safe.place_id);
+        if (!home || haversineM(loc.lat, loc.lon, home.lat, home.lon) - home.radius_m > SAFE_DRIFT_M) mem.safe = null;
+      }
+      if (mem.safe && plugged) mem.safe.plugged = true;
     }
     if (JSON.stringify([mem.fix ?? null, mem.safe ?? null]) !== before) this.save(vid, mem);
   }
@@ -100,8 +118,13 @@ export class Automations {
   /** The safe place the car was seen parked inside, if it has not driven since (GPS drift is ignored). */
   private stillAtSafePlace(mem: Dict, s: Dict, cfg: Dict): Dict | null {
     const safe = mem.safe, odo = s.health.odometer ?? null;
-    if (!safe || s.driving.state !== "parked" || odo === null || odo < safe.odo || odo - safe.odo >= 0.5) return null;
+    if (!safe || s.driving.state !== "parked" || (odo !== null && (odo < safe.odo || odo - safe.odo >= 0.5))) return null;
     return this.svc.places().find((p: Dict) => p.id === safe.place_id && (cfg.safe_kinds || []).includes(p.kind)) ?? null;
+  }
+
+  rememberedPlace(vid: number, s: Dict): Dict | null {
+    const cfg = this.config();
+    return cfg.enabled ? this.stillAtSafePlace(this.mem(vid), s, cfg) : null;
   }
 
   onStateChange(vid: number, prev: Dict, next: Dict) {
@@ -141,10 +164,10 @@ export class Automations {
     if (mem.manual_at && !droveSince && t - mem.manual_at < Number(cfg.override_hours) * 3600) return [null, "Sentry was changed by hand recently; waiting before acting again."];
     if (t < (mem.retry_after || 0)) return [null, "Last attempt was not confirmed; waiting before retrying."];
     if (this.svc.inFlight(vid)) return [null, "Another command is in progress."];
-    if (st.reported_at != null && st.reported_at > t + 10) return [null, "Waiting for a current vehicle report."];
+    if (!Number.isFinite(st.reported_at) || st.reported_at > t + 10) return [null, "Waiting for a current vehicle report."];
     // The car went quiet (asleep or no signal): it still takes commands, so act on its last report if that
     // report shows a settled stop, not a single "parked" report in traffic.
-    const quiet = st.reported_at != null && t - st.reported_at > QUIET_S;
+    const quiet = t - st.reported_at > QUIET_S;
     if (quiet) {
       if (t - st.reported_at > 6 * 3600) return [null, "The last vehicle report is too old to act on."];
       const since = mem.parked_report_since ?? null;
@@ -157,8 +180,12 @@ export class Automations {
       return [null, "No safe places are saved, so Auto Sentry is paused (it would arm everywhere)."];
     let [zone, place] = this.zone(loc.lat ?? null, loc.lon ?? null, cfg);
     const stayed = this.stillAtSafePlace(mem, s, cfg);
+    if (stayed && (mem.safe.uncertain || odo === null)) return [null, `Possibly at ${stayed.name}; keeping Sentry unchanged.`];
     if (stayed) { zone = "inside"; place = stayed; }
-    const fallback = !stayed && (loc.trusted === false || zone === "unknown" ||
+    if (!stayed && loc.trusted === true && zone !== "unknown" &&
+        (!Number.isFinite(loc.reported_at) || loc.reported_at > st.reported_at + 10))
+      return [null, "Waiting for a current GPS report."];
+    const fallback = !stayed && (loc.trusted !== true || zone === "unknown" ||
       (loc.reported_at != null && st.reported_at != null && st.reported_at - loc.reported_at > 30));
     if (fallback && (zone === "inside" || zone === "grey" || !this.clearlyAway(vid, st, cfg)))
       return [null, "No reliable position confirming the car is away. Waiting for GPS."];
@@ -168,8 +195,14 @@ export class Automations {
     if (where === "outside") {
       if (sentry) return [null, "Away from safe places; sentry already on."];
       if (s.security.locked !== true) return [null, "Away from safe places but the car is not reported locked."];
+      const first = mem.parked_report_since;
+      const lockObserved = Number.isFinite(mem.unlocked_report) && mem.unlocked_report >= first
+        && st.reported_at > mem.unlocked_report;
+      // Count distinct reports from the car. Alarm ticks and repeated reads do not prove a stop.
+      if (!Number.isFinite(first) || (!lockObserved && st.reported_at - first < 60))
+        return [null, "Waiting for a lock transition or another parked report from the car."];
       const parkedSince = mem.parked_since || t;
-      if (t - parkedSince < Number(cfg.min_parked_min) * 60) return [null, "Waiting for the car to settle after parking."];
+      if (Math.min(t - parkedSince, st.reported_at - first) < Number(cfg.min_parked_min) * 60) return [null, "Waiting for the car to settle after parking."];
       const soc = s.battery.soc ?? null;
       if (soc === null && Number(cfg.min_soc) > 0) return [null, "Battery level not reported, so the minimum can not be checked; waiting."];
       if (soc !== null && soc < Number(cfg.min_soc)) return [null, `Battery ${fmt0(soc)}% is below the ${cfg.min_soc}% minimum for sentry.`];
@@ -189,11 +222,16 @@ export class Automations {
     let mem = this.mem(vid);
     const st = this.svc.state.get(vid);
     if (st) {
-      const parked = st.sections.driving.state === "parked";
+      if (Number.isFinite(st.reported_at) && st.reported_at <= t + 10 && st.reported_at < mem.last_stop_report)
+        return null;
+      if (Number.isFinite(st.reported_at) && st.reported_at <= t + 10) mem.last_stop_report = st.reported_at;
+      const parked = st.sections.driving.state === "parked" && (st.sections.driving.speed ?? 0) === 0;
       const odo = st.sections.health.odometer ?? null;
       // A new stop: first parked report, or the odometer moved since (a drive between two status reads).
-      const moved = odo !== null && mem.parked_odometer != null && odo - mem.parked_odometer >= 0.5;
-      if (parked && (!mem.parked_since || moved)) {
+      const moved = odo !== null && mem.parked_odometer != null && Math.abs(odo - mem.parked_odometer) >= 0.5;
+      if (parked && (!mem.parked_since || moved || !Number.isFinite(mem.parked_report_since)
+          || st.reported_at < mem.parked_report_since)) {
+        mem.unlocked_report = null;
         mem.parked_since = t; mem.parked_odometer = odo;
         mem.parked_report_since = Number.isFinite(st.reported_at) ? st.reported_at : null;
         if (moved) {
@@ -204,12 +242,21 @@ export class Automations {
           if (mem.manual_at && (mOdo === null || odo === null || odo - mOdo >= 0.5)) mem.manual_at = 0;
         }
       } else if (parked && mem.parked_odometer == null) mem.parked_odometer = odo;
-      else if (!parked) { mem.parked_since = null; mem.parked_odometer = null; mem.parked_report_since = null; }
+      if (parked && st.sections.security.locked === false && Number.isFinite(st.reported_at))
+        mem.unlocked_report = st.reported_at;
+      if (!parked) { mem.unlocked_report = null; mem.parked_since = null; mem.parked_odometer = null; mem.parked_report_since = null; }
     }
     if (!cfg.enabled) { this.save(vid, mem); return null; }
     const parkedSince = mem.parked_since;
     this.save(vid, mem);
-    const [action, reason] = this.decide(vid, t);
+    let [action, reason] = this.decide(vid, t);
+    if (action && st && (st.sections.modes.fetched_at ?? 0) < Math.max(t - 120, mem.parked_since - 10)) {
+      // A stale mode may predate a manual change or an entire short trip.
+      const due = this.svc.dueFor(vid);
+      if (!due["fail:modes"]) due.modes = 0;
+      action = null;
+      reason = "Refreshing Sentry state before sending a command.";
+    }
     const prevReason = this.mem(vid).last_decision;
     mem = { ...this.mem(vid), parked_since: parkedSince, last_decision: reason, last_decision_at: t };
     if (reason !== prevReason && !QUIET_REASONS.has(reason)) this.logDecision(vid, reason, t);
@@ -242,6 +289,7 @@ export class Automations {
       detail: { report_age_s: age(st?.reported_at), fetch_age_s: age(st?.fetched_at), drive_state: s?.driving.state ?? null,
         locked: s?.security.locked ?? null, sentry: s?.modes.sentry ?? null, odometer: s?.health.odometer ?? null,
         gps_trusted: loc.trusted ?? null, zone, place: place?.name ?? null, still_at: stayed?.name ?? null,
+        uncertain_arrival: mem.safe?.uncertain ?? false, plugged: s?.charging?.plugged ?? null,
         fix_age_s: age(mem.fix?.at), fix_odometer: mem.fix?.odo ?? null, parked_for_s: age(mem.parked_since) } }, "automation");
   }
 
@@ -257,7 +305,7 @@ export class Automations {
         mem.manual_odometer = st?.sections.health.odometer ?? null;
         if (st && st.sections.driving.state === "parked" && mem.parked_odometer != null && mem.manual_odometer !== null
             && mem.manual_odometer - mem.parked_odometer >= 0.5) {
-          mem.parked_since = now(); mem.parked_odometer = mem.manual_odometer; // a new stop:
+          mem.parked_since = now(); mem.parked_report_since = st.reported_at; mem.unlocked_report = null; mem.parked_odometer = mem.manual_odometer; // a new stop:
           mem.retry_after = 0; mem.failures = 0; // the old stop's failed attempts do not carry over
         }
         this.save(vid, mem);
@@ -346,7 +394,11 @@ export class Automations {
     const mem = this.mem(vid);
     const st = this.svc.state.get(vid);
     let where = "unknown", place: string | null = null;
-    if (st && st.sections.location.trusted !== false) {
+    const stayed = cfg.enabled && st && this.stillAtSafePlace(mem, st.sections, cfg);
+    if (stayed) {
+      where = mem.safe.uncertain || st.sections.health.odometer == null ? "unknown" : "inside";
+      place = stayed.name;
+    } else if (st && st.sections.location.trusted === true) {
       const [w, p] = this.zone(st.sections.location.lat ?? null, st.sections.location.lon ?? null, cfg);
       where = w; place = p ? p.name : null;
     }

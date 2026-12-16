@@ -285,7 +285,7 @@ def events(vid: int, q: str = "", category: str = "", severity: str = "", before
 
 # Events that name where the car is (a saved place it arrived at or left, an Auto Sentry decision naming
 # a safe place). Users without location access do not get them at all.
-LOCATION_EVENT_KINDS = ("place_arrived", "place_left", "auto_sentry")
+LOCATION_EVENT_KINDS = ("place_arrived", "place_left", "auto_sentry", "auto_sentry_decision")
 
 
 @router.get("/vehicles/{vid}/location/history")

@@ -43,4 +43,7 @@ npx wrangler tail NAME             # the Worker's live log (no secrets are logge
 | A switch is missing on Controls | The car does not report that item's state, so it is not shown rather than guessed |
 | No alerts on the phone | Install the app first (Chrome menu > **Install app**), then **Settings > Alerts > This device > Turn on**, and allow notifications. Alerts are tied to the address: after moving to a new address, turn them on again there |
 | An alert did not arrive at night | Quiet hours hold alerts back (they are logged under **Activity > Alerts sent**) |
+| GPS jumps at home | Open **Settings > Automations > Automation history**. Check the first parked zone and cable evidence. Confirm the garage is inside the saved Home radius. An uncertain Home reading holds the current mode |
+| Command result unknown | **Check result** reads the existing record. Verify the car before sending any new command |
+| Morning summary missing | Enable quiet hours and Morning summary. Check delivery channels and the alert log. No message is sent for an empty window |
 | Auto Sentry does nothing | It needs a saved place of a safe kind (**Location > Add**), the car parked and locked, a known battery level above your minimum, and no recent manual Sentry change. **Settings > Automations > Last check** says why it waited |

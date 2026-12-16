@@ -10,7 +10,7 @@
   import type { CommandSpec } from '../lib/types';
 
   const s = $derived(app.s);
-  const busy = $derived(!!app.active && !['verified', 'not_verified', 'rejected', 'error', 'done'].includes(app.active.status));
+  const busy = $derived(app.busy);
   const off = $derived(busy || !app.canControl);
   // The toggle whose command is still on its way shows "waiting" until the car confirms.
   const pendingFor = (ids: string[]) => busy && !!app.active && ids.includes(app.active.command);

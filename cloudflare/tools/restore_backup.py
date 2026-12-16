@@ -2,7 +2,7 @@
 
 Two kinds of backup:
 
-  --run zzzkr-YYYYMMDD-HHMM   a daily backup in R2 (needs --private-key and the
+  --run R2-FOLDER-NAME        a daily backup in R2 (needs --private-key and the
                               cryptography package). It is a folder in the bucket:
                               manifest.json plus part-NNNN.enc files, each gzip +
                               AES-256-GCM with its own key wrapped with your RSA
@@ -50,12 +50,12 @@ UA = "zzzkr-restore/1.2"
 # Wrangler must never write secret request bodies to its logs.
 ENV = {**os.environ, "WRANGLER_LOG_SANITIZE": "true", "NO_COLOR": "1", "FORCE_COLOR": "0"}
 NAME_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,61}[a-z0-9]$")
-RUN_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,60}-\d{8}-\d{4}$")
+RUN_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,60}-\d{8}-\d{4}(?:\d{5}-[a-f0-9]{32})?$")
 # Every table a ZZZKR Cloudflare backup holds (DATA_TABLES in src/db.ts); a backup missing one is incomplete.
 BACKUP_TABLES = ["users", "settings", "secrets", "vehicles", "latest_state", "telemetry", "events", "commands",
                  "charge_sessions", "trips", "places", "notification_rules", "notification_log", "push_subscriptions",
                  "capabilities", "recovery_codes"]
-PART_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,60}-\d{8}-\d{4}/part-\d{4}\.enc$")
+PART_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,60}-\d{8}-\d{4}(?:\d{5}-[a-f0-9]{32})?/part-\d{4}\.enc$")
 
 
 def wrangler(args: list[str], stdin: str | None = None) -> subprocess.CompletedProcess:
@@ -323,7 +323,7 @@ def verify_only(data: dict, url: str, worker: str) -> None:
 def main() -> None:
     ap = argparse.ArgumentParser(description="Read a ZZZKR backup and optionally load it into a new Worker.")
     src = ap.add_mutually_exclusive_group(required=True)
-    src.add_argument("--run", help="daily R2 backup folder, e.g. zzzkr-20261129-0753")
+    src.add_argument("--run", help="full daily R2 backup folder name, including any suffix")
     src.add_argument("--file", help="a backup downloaded from Settings > Data and privacy")
     ap.add_argument("--bucket", default="zzzkr-backups", help="R2 bucket (default zzzkr-backups; it is <worker name>-backups)")
     ap.add_argument("--private-key", help="r2-backup-private.pem (needed with --run)")
@@ -337,7 +337,7 @@ def main() -> None:
     if a.verify_only and (a.keys or not a.worker or not a.upload):
         raise SystemExit("--verify-only needs --upload and --worker (and not --keys)")
     if a.run and not RUN_RE.match(a.run):
-        ap.error("--run must be a backup folder name like zzzkr-20261129-0753")
+        ap.error("--run needs the full backup folder name without a trailing slash")
     if not NAME_RE.match(a.bucket):
         ap.error("--bucket must be a bucket name (lowercase letters, digits, dashes)")
     if a.worker and not NAME_RE.match(a.worker):

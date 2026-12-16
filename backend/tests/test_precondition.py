@@ -196,8 +196,9 @@ def test_start_before_midnight_for_a_ready_time_after_midnight(h):
     from app.precondition import start_time
     d = datetime(2026, 12, 2, tzinfo=TZ)
     start = start_time(pre(h).schedules(vid)[0], d)          # 23:45 on 1 December
-    s = pre(h).schedules(vid)[0]
-    pre(h).save_schedules(vid, [{**s, "active_from": start - 3600}])
+    # Saving stamps active_from with today's clock, so store one from before the start: the test then does not
+    # depend on the day it runs.
+    h.ctx.db.set_setting(f"precondition:{vid}", [{**pre(h).schedules(vid)[0], "active_from": start - 3600}])
     pre(h).evaluate(vid, now=start + 5)
     assert [x for x in h.adapter.sent if x[0] == "ZAF"]
 

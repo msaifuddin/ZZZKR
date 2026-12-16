@@ -82,6 +82,9 @@ Sentry turned on:
 | E4 | Switch sentry on in the car while at home | Auto Sentry shows "paused after a manual change"; it does not switch it back. Driving to a new stop ends that pause | |
 | E5 | If E1 fails | Activity: "Auto Sentry could not change sentry"; once the command was recorded (rejected, error or not confirmed), also the "Remote command failed or not confirmed" alert (if enabled); retries back off; note the message | |
 | E6 | Note: Auto Sentry acts on the server's latest status read (within 20 min). For a parked, sleeping car that is its last report, which still holds. It does not arm while the battery level is not reported and a minimum above 0% is set | | |
+| E7 | Replay an uncertain arrival followed by 232 m drift while plugged in | No automatic change or away reminder | Synthetic test passed |
+| E8 | Repeat a single locked report for two minutes | No arm until the car supplies new evidence | Synthetic test passed |
+| E9 | Observe the next real garage stop and next public charging stop | Check Automation history and the reported Sentry state | Pending field observation |
 
 ## F. Climate schedules
 

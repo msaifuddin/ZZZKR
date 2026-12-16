@@ -220,6 +220,11 @@ class VehicleService:
         payloads = {k: v["data"] for k, v in raw.items()}
         fetched = {k: v["fetched_at"] for k, v in raw.items()}
         new = normalise(payloads, fetched)
+        if self.automations is not None:
+            try:
+                self.automations.observe(vid, new)
+            except Exception:
+                log.exception("automation position hook failed")
         if new["sections"]["charging"]["state"] == "charging" and fetched.get("status"):
             # Time of the status read that says "charging" (not an older cached charging-details read).
             self.db.set_setting(f"charging_seen:{vid}", {"at": fetched["status"]})
@@ -240,11 +245,22 @@ class VehicleService:
             self.record_event(vid, ev.as_dict(), notify_name=vehicle.get("display_name", ""))
         battery = float(vehicle.get("battery_kwh") or 100)
         keep_loc = bool(prefs.get("store_location_history", True))
-        closed = self.charge.update(vid, new, battery, places, self.tariffs(), keep_location=keep_loc)
+        remembered = self.automations.remembered_place(vid, new["sections"]) if self.automations else None
+        closed = self.charge.update(vid, new, battery, places, self.tariffs(), keep_location=keep_loc, remembered=remembered)
         if closed:
             log.info("charge session %s closed: %.1f kWh", closed["id"], closed.get("energy_kwh") or 0)
         self.sampled.update(vid, new, battery, places, keep_location=keep_loc)
-        if prev and prev["sections"]["driving"]["state"] == "driving" and new["sections"]["driving"]["state"] == "parked":
+        old = prev["sections"] if prev else None
+        cur = new["sections"]
+        before = old["health"].get("odometer") if old else None
+        after = cur["health"].get("odometer")
+        moved = before is not None and after is not None and after - before >= 0.5
+        due = self._due.setdefault(vid, {})
+        if old and old["security"].get("locked") is True and cur["security"].get("locked") is False:
+            due["unlocked_at"] = time.time()
+        if old and (old["driving"]["state"] == "driving" or moved) and cur["driving"]["state"] == "parked":
+            if self.automations and self.automations.config()["enabled"] and not due.get("fail:modes"):
+                due["modes"] = 0
             # Fetch the trip log soon after a drive ends.
             self._due.setdefault(vid, {})["trips"] = time.time() + 300
             self._parked_at[vid] = time.time()
@@ -302,12 +318,19 @@ class VehicleService:
 
     def _loop(self) -> None:
         log.info("poller started (%s)", self.adapter.name)
-        last_retention = 0.0
+        last_retention = last_health = 0.0
         while not self._stop.is_set():
             try:
                 self.tick()
             except Exception:
                 log.exception("poller tick crashed")
+            try:
+                if time.time() - last_health >= 60:
+                    last_health = time.time()
+                    self.check_telemetry(last_health)
+                self.notifier.check_summary()
+            except Exception:
+                log.exception("notification check failed")
             if time.time() - last_retention > 86400:
                 last_retention = time.time()
                 self._retention()
@@ -332,15 +355,22 @@ class VehicleService:
         s = st["sections"]
         if s["driving"]["state"] == "driving":
             return int(p["driving_s"])
-        if s["climate"].get("ac_on"):
+        parked_at = self._parked_at.get(vid, 0)
+        enabled = self.automations and self.automations.config()["enabled"]
+        unlocked_at = self._due.get(vid, {}).get("unlocked_at", 0)
+        if enabled and ((time.time() - parked_at < 180 and s["modes"].get("sentry") is not True)
+                        or (time.time() - unlocked_at < 180 and s["security"].get("locked") is False)):
+            return min(30, int(p["active_s"]))
+        charging = s["charging"]["state"] == "charging"
+        if s["climate"].get("ac_on") or (not charging and time.time() - parked_at < 1200):
             return int(p["active_s"])
-        if s["charging"]["state"] == "charging":
-            return int(p["charging_s"])
-        parked_at = self._parked_at.get(vid)
-        if parked_at and time.time() - parked_at < 20 * 60:
-            # Just parked: lock state, sentry and charging usually change now.
-            return int(p["active_s"])
-        return int(p["parked_s"])
+        base = int(p["charging_s" if charging else "parked_s"])
+        if not enabled:
+            return base
+        hour = datetime.now(TZ).hour
+        overnight = (hour >= 22 or hour < 7) and not charging and s["modes"].get("sentry") is not True
+        home = overnight and (self.automations.remembered_place(vid, s) or {}).get("kind") == "home"
+        return min(base, 600 if home else 300)
 
     @staticmethod
     def _backoff(due: dict, key: str) -> float:
@@ -398,8 +428,11 @@ class VehicleService:
                 with self._vlock(vid):
                     try:
                         errs = self.poll(vid, eps)
-                        self._on_success()
                         if status_due:
+                            self._on_success()
+                            if due.get("modes") == 0 and "modes" not in eps and not due.get("fail:modes"):
+                                errs.update(self.poll(vid, ["modes"]))
+                                eps.append("modes")
                             due["status"] = now + self.interval_for(vid)
                         # Each optional endpoint gets its own next time. A failure backs
                         # off (15 min, 30 min, 1 h ... up to 6 h) instead of staying due,
@@ -608,22 +641,42 @@ class VehicleService:
             # Once delivered (or being delivered) for this window, never again, whatever the cooldown.
             # ("sending" counts while a delivery could still be running; the date-only key is the format used
             # before this version and only counts for the same window times, which its text names.)
-            already = self.db.one("SELECT 1 FROM notification_log WHERE rule_kind = 'schedule_not_started' "
+            already = self.db.one("SELECT 1 FROM notification_log WHERE vehicle_id = ? AND rule_kind = 'schedule_not_started' "
                                   "AND (dedupe_key = ? OR (dedupe_key = ? AND body LIKE ?)) "
                                   "AND (status = 'sent' OR (status = 'sending' AND ts > ?)) LIMIT 1",
-                                  (wkey, f"sched:{start_day.isoformat()}", f"%schedule {plan['start']}-{plan['end']},%", now - 600))
+                                  (vid, wkey, f"sched:{start_day.isoformat()}", f"%schedule {plan['start']}-{plan['end']},%", now - 600))
             if inside and not started and not already and s["charging"]["state"] != "charging" and soc < limit - 1:
                 self.notifier.notify("schedule_not_started", f"{name}: Scheduled charge has not started",
                                      f"Plugged in, schedule {plan['start']}-{plan['end']}, battery {soc:.0f}%.",
                                      vid, wkey)
+
+    def check_telemetry(self, now: float) -> None:
+        """Inspect the last vehicle reports even during a polling backoff."""
         rule = self.notifier.rule("telemetry_unavailable")
-        if rule:
-            limit_s = float(rule["params"].get("hours", 6)) * 3600
-            reported = st.get("reported_at") or 0
-            last_ok = self.last_poll_ok_at or st.get("fetched_at") or 0
-            if (reported and now - reported > limit_s) or (last_ok and now - last_ok > limit_s):
+        if not rule or not rule["enabled"]:
+            return
+        for vehicle in self.vehicles():
+            vid = vehicle["id"]
+            st = self._state.get(vid) or {}
+            last = st.get("reported_at") or st.get("fetched_at")
+            if not last:
+                continue
+            name = vehicle.get("display_name") or "Car"
+            key = f"telemetry_outage:{vid}"
+            alerted = self.db.get_setting(key, False)
+            if now - last > float(rule["params"].get("hours", 6)) * 3600:
+                if alerted:
+                    continue
+                if self.db.one("SELECT id FROM notification_log WHERE vehicle_id = ? AND rule_kind = 'telemetry_unavailable' "
+                               "AND dedupe_key = 'telemetry' AND ts > ? AND status = 'sent' LIMIT 1", (vid, last)):
+                    self.db.set_setting(key, True)
+                    continue
                 self.notifier.notify("telemetry_unavailable", f"{name}: No fresh data from the car",
-                                     f"Last report {fmt_age(now - (reported or last_ok))} ago.", vid, "telemetry")
+                                     f"Last report {fmt_age(now - last)} ago. The car may be asleep or offline.", vid, "telemetry")
+            elif alerted:
+                self.db.set_setting(key, False)
+                self.notifier.notify("telemetry_unavailable", f"{name}: Vehicle reports resumed",
+                                     "A fresh vehicle report has arrived.", vid, "telemetry_recovered")
 
     # -- commands -------------------------------------------------------------------
     def available_commands(self, vid: int) -> list[dict]:

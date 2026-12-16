@@ -12,7 +12,7 @@ from typing import Any
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, Response
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StrictBool
 from starlette.background import BackgroundTask
 
 from ..adapters.base import AdapterError
@@ -234,8 +234,9 @@ class ChannelsBody(BaseModel):
 
 class QuietBody(BaseModel):
     enabled: bool
-    start: str = Field(pattern=r"^\d{2}:\d{2}$")
-    end: str = Field(pattern=r"^\d{2}:\d{2}$")
+    start: str = Field(pattern=r"^([01][0-9]|2[0-3]):[0-5][0-9]$")
+    end: str = Field(pattern=r"^([01][0-9]|2[0-3]):[0-5][0-9]$")
+    morning_summary: StrictBool | None = None
 
 
 @router.put("/api/notifications/rules/{kind}")
@@ -288,7 +289,10 @@ def put_channels(body: ChannelsBody, user=Depends(require_role("admin")), c: Ctx
 
 @router.put("/api/notifications/quiet")
 def put_quiet(body: QuietBody, user=Depends(require_role("admin")), c: Ctx = Depends(ctx)):
-    c.db.set_setting("quiet_hours", body.model_dump())
+    values = body.model_dump()
+    if values["morning_summary"] is None:  # left out (an older page): keep the saved choice
+        values["morning_summary"] = c.notifier.quiet()["morning_summary"] is True
+    c.db.set_setting("quiet_hours", values)
     return {"ok": True}
 
 
@@ -305,9 +309,10 @@ def test_notification(user=Depends(require_role("admin")), c: Ctx = Depends(ctx)
 def notification_log(limit: int = 100, user=Depends(current_user), c: Ctx = Depends(ctx)):
     hide: list[str] = []
     if not user.can_view_location:
-        # Alerts that name where the car is (arrived at / left a saved place, Auto Sentry) are location data.
+        # Alerts that name where the car is (arrived at / left a saved place, Auto Sentry) are location data,
+        # and so is the quiet hours summary, which repeats their titles.
         from app.notify import RULES
-        hide = sorted({k for k, m in RULES.items() if set(m["events"]) & {"place_arrived", "place_left"}} | {"auto_sentry"})
+        hide = sorted({k for k, m in RULES.items() if set(m["events"]) & {"place_arrived", "place_left"}} | {"auto_sentry", "quiet_summary"})
     sql = "SELECT * FROM notification_log"
     if hide:
         sql += f" WHERE rule_kind NOT IN ({','.join('?' for _ in hide)})"  # filtered before the limit

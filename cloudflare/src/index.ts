@@ -11,6 +11,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { createRemoteJWKSet, jwtVerify } from "jose";
 import { CloudAdapter } from "./adapter";
+import { backupId, BackupWriter } from "./backup";
 import { Automations } from "./automations";
 import { Crypto, SecretStore } from "./crypto";
 import { Database, DATA_TABLES } from "./db";
@@ -180,10 +181,12 @@ export class Car extends DurableObject<Env> {
     try {
       await this.svc.runVerifications();
       await this.svc.tick();
-      if (!this.backupBusy) await this.backupStep();
+      await this.backupWriter.run(() => this.backupStep());
     } catch (e) {
       console.error("alarm work failed", e);
     }
+    try { this.svc.checkTelemetry(); } catch (e) { console.error("telemetry check failed", e); }
+    try { await this.notifier.checkSummary(); } catch (e) { console.error("summary check failed", e); }
     await this.afterWork(true);
   }
 
@@ -203,13 +206,11 @@ export class Car extends DurableObject<Env> {
   // run stays small however much history there is. Each part is gzip + AES-256-GCM with
   // its own key, wrapped with the RSA-OAEP public key: only the offline private key can
   // read a backup. A manifest is written last; a run without a manifest is incomplete.
-  private backupBusy = false;
+  private backupWriter = new BackupWriter();
 
   /** Write a complete R2 backup now (Settings > Data > Back up now). Continues a run already in progress. */
   async backupNow(): Promise<{ written: string | null; in_progress: boolean }> {
-    if (this.backupBusy) throw new HttpError(409, "A backup is already being written.");
-    this.backupBusy = true;
-    try {
+    const result = await this.backupWriter.run(async () => {
       for (let i = 0; i < 200; i++) {
         const id = await this.backupStep(true);
         if (id) return { written: id, in_progress: false };
@@ -217,9 +218,9 @@ export class Car extends DurableObject<Env> {
         if (!this.db.getRuntime<{ run: unknown }>("backup", { run: null }).run) throw new HttpError(502, "The backup could not be written to R2. Try again later.");
       }
       return { written: null, in_progress: true }; // very large history: the alarm finishes the run
-    } finally {
-      this.backupBusy = false;
-    }
+    });
+    if (!result) throw new HttpError(409, "A backup is already being written.");
+    return result;
   }
 
   private async backupStep(force = false): Promise<string | null> {
@@ -240,7 +241,7 @@ export class Car extends DurableObject<Env> {
     if (st.run && st.run.k !== keyFp) st.run = null;
     if (!st.run) {
       if (!force && (now() - this.svc.rt.last_backup < 86400 || now() < st.retry_at)) return null;
-      st.run = { v: 2, id: `zzzkr-${new Date().toISOString().slice(0, 16).replace(/[-:]/g, "").replace("T", "-")}`, t: 0, off: 0, parts: [], counts: {}, k: keyFp };
+      st.run = { v: 2, id: backupId(), t: 0, off: 0, parts: [], counts: {}, k: keyFp };
     }
     const run = st.run;
     try {

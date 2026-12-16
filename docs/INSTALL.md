@@ -177,7 +177,7 @@ capitalised words with your values.
    cd -
    ```
 
-5. **Deploy**: `npm run deploy`. Note the address it prints
+5. **Deploy** with `npm run deploy`. It checks types and tests before building and uploading. If `backend/.venv` exists it also needs the Python development dependencies. Note the address it prints
    (`https://NAME.YOURSUBDOMAIN.workers.dev`).
 6. **Secrets**, piped from the keys file so they are never shown
    (`WRANGLER_LOG_SANITIZE=true` keeps them out of Wrangler's own log files):

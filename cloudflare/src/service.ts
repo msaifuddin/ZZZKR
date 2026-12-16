@@ -193,9 +193,16 @@ export class VehicleService {
     for (const ev of detect(prev, next, places, evPrefs)) this.recordEvent(vid, ev, "cloud", vehicle.display_name || "");
     const battery = Number(vehicle.battery_kwh || 100);
     const keepLoc = !!prefs.store_location_history;
-    this.charge.update(vid, next, battery, places, this.tariffs(), keepLoc);
+    this.charge.update(vid, next, battery, places, this.tariffs(), keepLoc, this.automations?.rememberedPlace(vid, next.sections));
     this.sampled.update(vid, next, battery, places, keepLoc);
-    if (prev && prev.sections.driving.state === "driving" && next.sections.driving.state === "parked") {
+    const was = prev?.sections, current = next.sections;
+    const moved = Number.isFinite(was?.health.odometer) && Number.isFinite(current.health.odometer)
+      && current.health.odometer - was.health.odometer >= 0.5;
+    if (was?.security.locked === true && current.security.locked === false)
+      this.dueFor(vid).unlocked_at = now();
+    if (current.driving.state === "parked" && (was?.driving.state === "driving" || moved)) {
+      if (this.automations?.config().enabled && !this.dueFor(vid)["fail:modes"] &&
+          (fetched.modes ?? 0) < fetched.status) this.dueFor(vid).modes = 0;
       this.dueFor(vid).trips = now() + 300; // fetch the trip log soon after a drive ends
       this.rt.parked_at[String(vid)] = now();
     }
@@ -235,11 +242,18 @@ export class VehicleService {
     // (The car itself only reports about once a minute, so faster reads would only repeat it.)
     if (enabled && s.driving.state === "parked" && now() - (this.rt.parked_at[String(vid)] || 0) < 180
         && s.modes.sentry !== true) return Math.min(30, Number(p.active_s));
+    if (enabled && s.security.locked === false && now() - (this.dueFor(vid).unlocked_at ?? 0) < 180)
+      return Math.min(30, Number(p.active_s));
     if (s.climate.ac_on) return Number(p.active_s);
-    if (s.charging.state === "charging") return Number(p.charging_s);
+    const base = Number(s.charging.state === "charging" ? p.charging_s : p.parked_s);
+    const hour = local(now()).hour;
+    const overnight = (hour >= 22 || hour < 7) && s.modes.sentry !== true &&
+      this.automations?.rememberedPlace(vid, s)?.kind === "home" && s.charging.state !== "charging";
+    const settled = enabled ? Math.min(base, overnight ? 600 : 300) : base;
+    if (s.charging.state === "charging") return settled;
     const parkedAt = this.rt.parked_at[String(vid)];
     if (parkedAt && now() - parkedAt < 20 * 60) return Number(p.active_s);
-    return Number(p.parked_s);
+    return settled;
   }
 
   private static backoff(due: Dict, key: string): number {
@@ -296,18 +310,21 @@ export class VehicleService {
         const statusDue = eps.includes("status");
         const stop = await this.lock(vid).run(async () => {
           try {
-            const before = this.state.get(vid)?.sections.driving.state;
+            const previous = this.state.get(vid)?.sections;
+            const before = previous?.driving.state;
             const errs = await this.poll(vid, eps);
             // Refresh the mode on arrival. A cached "on" can be from the previous stop.
             const sections = this.state.get(vid)?.sections;
-            const arrived = before === "driving" && sections?.driving.state === "parked";
+            const changedStop = Number.isFinite(previous?.health.odometer) && Number.isFinite(sections?.health.odometer)
+              && sections!.health.odometer - previous!.health.odometer >= 0.5;
+            const arrived = (before === "driving" || changedStop) && sections?.driving.state === "parked";
             const departed = before !== "driving" && sections?.driving.state === "driving" && sections.modes.sentry === true;
             if (statusDue && (arrived || departed) && this.automations?.config().enabled && !eps.includes("modes")
                 && !due["fail:modes"]) {
               Object.assign(errs, await this.poll(vid, ["modes"]));
               eps.push("modes");
             }
-            this.onSuccess();
+            if (statusDue) this.onSuccess();
             if (statusDue) due.status = t + this.intervalFor(vid);
             if (eps.includes("limit")) {
               const failed = ["limit", "charge_plan", "travel_plan"].some((e) => e in errs);
@@ -513,24 +530,42 @@ export class VehicleService {
       // Once delivered (or being delivered) for this window, never again, whatever the cooldown.
       // ("sending" counts while a delivery could still be running; the date-only key is the format used
       // before this version and only counts for the same window times, which its text names.)
-      const already = this.db.one("SELECT 1 AS x FROM notification_log WHERE rule_kind = 'schedule_not_started' "
+      const already = this.db.one("SELECT 1 AS x FROM notification_log WHERE vehicle_id = ? AND rule_kind = 'schedule_not_started' "
         + "AND (dedupe_key = ? OR (dedupe_key = ? AND body LIKE ?)) AND (status = 'sent' OR (status = 'sending' AND ts > ?)) LIMIT 1",
-        wkey, `sched:${isoDate(startDay)}`, `%schedule ${plan.start}-${plan.end},%`, t - 600);
+        vid, wkey, `sched:${isoDate(startDay)}`, `%schedule ${plan.start}-${plan.end},%`, t - 600);
       if (inside && !started && !already && s.charging.state !== "charging" && soc < limit - 1) {
         this.notifier.notify("schedule_not_started", `${name}: Scheduled charge has not started`,
           `Plugged in, schedule ${plan.start}-${plan.end}, battery ${fmt0(soc)}%.`, vid, wkey);
       }
     }
-    rule = this.notifier.rule("telemetry_unavailable");
-    if (rule) {
-      const limitS = Number(rule.params.hours ?? 6) * 3600;
-      const reported = st.reported_at || 0;
-      const lastOk = this.rt.last_poll_ok_at || st.fetched_at || 0;
-      if ((reported && t - reported > limitS) || (lastOk && t - lastOk > limitS)) {
-        this.notifier.notify("telemetry_unavailable", `${name}: No fresh data from the car`, `Last report ${fmtAge(t - (reported || lastOk))} ago.`, vid, "telemetry");
+    this.saveRt();
+  }
+
+  /** Runs on every alarm even during cloud backoff. No calls to the car. */
+  checkTelemetry(t = now()) {
+    const rule = this.notifier.rule("telemetry_unavailable");
+    if (!rule?.enabled) return;
+    for (const v of this.vehicles()) {
+      const st = this.state.get(v.id);
+      const last = st?.reported_at || st?.fetched_at;
+      if (!last) continue;
+      const key = `telemetry_outage:${v.id}`;
+      const alerted = this.db.getRuntime(key, false);
+      if (t - last > Number(rule.params.hours ?? 6) * 3600) {
+        if (alerted) continue;
+        if (this.db.one("SELECT id FROM notification_log WHERE vehicle_id = ? AND rule_kind = 'telemetry_unavailable' AND dedupe_key = 'telemetry' AND ts > ? AND status = 'sent' LIMIT 1", v.id, last)) {
+          this.db.setRuntime(key, true);
+          continue;
+        }
+        this.notifier.notify("telemetry_unavailable", `${v.display_name}: No fresh data from the car`,
+          `Last report ${fmtAge(t - last)} ago. The car may be asleep or offline.`, v.id, "telemetry");
+
+      } else if (alerted) {
+        this.db.setRuntime(key, false);
+        this.notifier.notify("telemetry_unavailable", `${v.display_name}: Vehicle reports resumed`,
+          "A fresh vehicle report has arrived.", v.id, "telemetry_recovered");
       }
     }
-    this.saveRt();
   }
 
   // ---------------------------------------------------------------- commands

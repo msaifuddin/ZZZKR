@@ -14,6 +14,7 @@
   import MapPage from './pages/MapPage.svelte';
   import Health from './pages/Health.svelte';
   import Activity from './pages/Activity.svelte';
+  import AutomationHistory from './pages/AutomationHistory.svelte';
   import Settings from './pages/Settings.svelte';
   import More from './pages/More.svelte';
   import Login from './pages/Login.svelte';
@@ -34,7 +35,7 @@
   const tripsOn = $derived(app.data?.trips_available === true);
   const nav = $derived(tripsOn ? allNav : allNav.filter((n) => n.path !== '/trips'));
   const mobileNav = $derived([allNav[0], allNav[1], allNav[2], tripsOn ? allNav[3] : allNav[4], { path: '/more', label: 'More', icon: 'grid' }]);
-  const moreRoutes = $derived(tripsOn ? ['/more', '/map', '/health', '/activity', '/settings'] : ['/more', '/health', '/activity', '/settings']);
+  const moreRoutes = $derived(tripsOn ? ['/more', '/map', '/health', '/activity', '/automation-history', '/settings'] : ['/more', '/health', '/activity', '/automation-history', '/settings']);
 
   const page = $derived(router.path);
   const authed = $derived(!!app.me);
@@ -51,6 +52,7 @@
 
   function isActive(p: string) {
     if (p === '/more') return moreRoutes.includes(page);
+    if (p === '/settings') return page === p || page === '/automation-history'; // opened from Settings
     return page === p;
   }
 </script>
@@ -119,6 +121,7 @@
             {:else if page === '/map'}<MapPage />
             {:else if page === '/health'}<Health />
             {:else if page === '/activity'}<Activity />
+            {:else if page === '/automation-history'}<AutomationHistory />
             {:else if page === '/settings'}<Settings />
             {:else if page === '/more'}<More />
             {:else}<Home />{/if}

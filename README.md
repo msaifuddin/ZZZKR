@@ -140,6 +140,8 @@ see what works on yours.
 | See what a command did | The command tracker at the bottom, or **Activity > Command audit** |
 | Charging history and costs | **Energy**; set your tariff in **Settings > Tariffs** |
 | Turn on Auto Sentry | Save a Home place (**Location > Add**), then **Settings > Automations** |
+| See why Sentry armed or waited | **Settings > Automations > Automation history** |
+| Get one message after quiet hours | **Settings > Alerts > Quiet hours > Morning summary** (off by default) |
 | Download a backup | **Settings > Data and privacy > Download backup** |
 | Let someone else use it | Add their email to the Cloudflare Access policy |
 
@@ -195,8 +197,8 @@ Full details, including what to do if something leaks:
 - Flash and horn can not be confirmed (the car does not report them).
 - In-car features (cameras, sentry clips, lock sounds) need software on the
   car and are not part of this app.
-- It is not known whether status reads wake the car, so polling is
-  conservative (10 minutes when parked).
+- It is unknown whether status reads wake the car. Auto Sentry checks more
+  often after parking or unlocking. See [timing and garage protection](docs/USAGE.md#auto-sentry-at-home-and-away).
 
 ## Other ways to run it
 
@@ -224,6 +226,10 @@ docs/        install, usage, backup, troubleshooting, parity matrix, checklist
 ```
 
 ## Tests
+
+Cloudflare deployment runs both JavaScript test suites and type checks before
+building. It also runs the Python suite when the backend virtual environment
+exists. A failed check stops deployment.
 
 From the repository folder:
 

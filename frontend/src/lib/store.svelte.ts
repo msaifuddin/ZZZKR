@@ -1,12 +1,11 @@
 import { ApiError, get, post, setCsrf, setUnauthorisedHandler } from './api';
+import { FINISHED, followCommand, isBusy, UNKNOWN, UNKNOWN_MESSAGE } from './commandPoll';
 import { router } from './router.svelte';
 import type { Bootstrap, Command, CommandSpec, Me, StateResponse } from './types';
 
 type Toast = { id: number; kind: 'info' | 'good' | 'warn' | 'crit'; text: string };
 type ConfirmReq = { title: string; body: string; confirmLabel: string; danger?: boolean; resolve: (ok: boolean) => void };
 type UiPrefs = { theme: 'system' | 'dark' | 'light'; home_cards: string[]; shortcuts: string[]; vehicle_id: number | null };
-
-const TERMINAL = new Set(['verified', 'not_verified', 'rejected', 'error', 'done']);
 
 class AppStore {
   boot = $state<Bootstrap | null>(null);
@@ -32,6 +31,8 @@ class AppStore {
   clockOffset = 0; // server_time - client time
   private stateTimer: number | undefined;
   private cmdTimer: number | undefined;
+  private stopFollowing: () => void = () => {};
+  private unknownId: number | null = null; // checks for this command were given up; only the person restarts them
   private toastId = 0;
 
   constructor() {
@@ -56,6 +57,10 @@ class AppStore {
   }
   get s() {
     return this.data?.state?.sections ?? null;
+  }
+  /** A command is still on its way. False once its result is known, or the app stopped checking. */
+  get busy() {
+    return isBusy(this.active);
   }
   get synthetic() {
     return this.boot?.synthetic ?? false;
@@ -133,7 +138,7 @@ class AppStore {
       this.data = d;
       this.loadError = '';
       if (d.state) this.clockOffset = d.state.server_time - Date.now() / 1000;
-      if (d.pending_command && !this.active) this.track(d.pending_command);
+      if (d.pending_command && !this.active && d.pending_command.id !== this.unknownId) this.track(d.pending_command);
     } catch (e) {
       if (mine !== this.stateSeq) return;
       if (e instanceof ApiError && e.status === 401) return;
@@ -181,7 +186,7 @@ class AppStore {
       this.toast('Your account can view the car but not control it.', 'warn');
       return null;
     }
-    if (this.active && !TERMINAL.has(this.active.status)) {
+    if (this.busy) {
       this.toast('Wait for the current command to finish.', 'warn');
       return null;
     }
@@ -200,34 +205,50 @@ class AppStore {
       this.track(cmd);
       return cmd;
     } catch (e) {
+      if (e instanceof ApiError && e.status === 0) {
+        // The connection dropped: the server may still have received it. Never send it again by itself.
+        this.toast(`${label ?? spec.label}: no answer from the server, so it is not known whether it was sent. Check the car before trying again.`, 'crit');
+        this.refreshState(); // picks the command up if the server did receive it
+        return null;
+      }
       this.toast((e as Error).message, 'crit');
       return null;
     }
   }
 
   private track(cmd: Command) {
-    this.active = cmd;
+    this.stopFollowing();
     clearTimeout(this.cmdTimer);
-    const tick = async () => {
-      if (!this.active) return;
-      try {
-        const c = await get<Command>(`/api/commands/${this.active.id}`);
+    this.active = cmd;
+    this.unknownId = null;
+    this.stopFollowing = followCommand(cmd.id, {
+      read: (id) => get<Command>(`/api/commands/${id}`, AbortSignal.timeout(15000)),
+      update: (c) => {
+        if (this.active?.id !== c.id) return this.stopFollowing(); // hidden by the person
         this.active = c;
-        if (TERMINAL.has(c.status)) {
-          this.refreshState();
-          this.loadRecent();
-          this.loadCatalog();
-          const kind = c.status === 'verified' || c.status === 'done' ? 'good' : c.status === 'not_verified' ? 'warn' : 'crit';
-          if (kind !== 'good') this.toast(`${c.label}: ${c.message}`, kind);
-          this.cmdTimer = window.setTimeout(() => {
-            if (this.active?.id === c.id) this.active = null;
-          }, 6000);
-          return;
-        }
-      } catch { /* keep trying */ }
-      this.cmdTimer = window.setTimeout(tick, 1500);
-    };
-    this.cmdTimer = window.setTimeout(tick, 900);
+        if (FINISHED.has(c.status)) this.finished(c);
+      },
+      giveUp: () => {
+        this.unknownId = cmd.id;
+        if (this.active?.id === cmd.id) this.active = { ...this.active, status: UNKNOWN, message: UNKNOWN_MESSAGE };
+      },
+    });
+  }
+
+  private finished(c: Command) {
+    this.refreshState();
+    this.loadRecent().catch(() => {});
+    this.loadCatalog().catch(() => {});
+    const kind = c.status === 'verified' || c.status === 'done' ? 'good' : c.status === 'not_verified' ? 'warn' : 'crit';
+    if (kind !== 'good') this.toast(`${c.label}: ${c.message}`, kind);
+    this.cmdTimer = window.setTimeout(() => {
+      if (this.active?.id === c.id) this.active = null;
+    }, 6000);
+  }
+
+  /** Look up the result of a command whose result is unknown. Reads only; the command is not sent again. */
+  checkAgain() {
+    if (this.active?.status === UNKNOWN) this.track({ ...this.active, status: 'verifying', message: '' });
   }
 
   toast(text: string, kind: Toast['kind'] = 'info') {

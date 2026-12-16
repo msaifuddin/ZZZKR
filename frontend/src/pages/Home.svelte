@@ -76,7 +76,7 @@
   const shortcuts = $derived([...new Set((app.prefs.shortcuts.length ? app.prefs.shortcuts : ['lock', 'climate', 'flash', 'windows_close'])
     .map((k) => (k === 'charge_start' || k === 'charge_stop' ? 'charge' : k)))]
     .filter((k) => k !== 'none' && shortcutDefs[k]?.ready && app.spec(shortcutDefs[k].cmd)?.enabled));
-  const busy = $derived(app.active && !['verified', 'not_verified', 'rejected', 'error', 'done'].includes(app.active.status));
+  const busy = $derived(app.busy);
 
   const sevIcon: Record<string, string> = { security: 'lock', charging: 'bolt', driving: 'car', location: 'pin', command: 'controls', climate: 'fan', health: 'health', battery: 'battery', windows: 'window', system: 'cloud' };
   const tyreWarn = $derived(s ? Object.values(s.health.tyres).some((t) => t.warning || t.temp_warning) : false);

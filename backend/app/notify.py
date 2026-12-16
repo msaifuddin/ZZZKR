@@ -13,7 +13,7 @@ import json
 import logging
 import threading
 import time
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -54,6 +54,8 @@ RULES: dict[str, dict[str, Any]] = {
     "telemetry_unavailable": {"label": "Telemetry unavailable", "group": "System", "events": [], "enabled": True, "cooldown": 360,
                               "params": {"hours": 6}},
     "cloud_auth_failed": {"label": "Cloud sign-in failed", "group": "System", "events": ["cloud_auth_failed"], "enabled": True, "cooldown": 360},
+    "cloud_error": {"label": "Cloud connection failing", "group": "System", "events": ["cloud_error"], "enabled": True, "cooldown": 60, "bypass_quiet": True},
+    "cloud_restored": {"label": "Cloud connection restored", "group": "System", "events": ["cloud_restored"], "enabled": True, "cooldown": 60},
     "command_failed": {"label": "Remote command failed or not confirmed", "group": "System", "events": ["command_failed"], "enabled": True, "cooldown": 1},
 }
 
@@ -61,7 +63,12 @@ DEFAULT_CHANNELS = {
     "webhook": {"enabled": False, "url": "", "secret": ""},
     "webpush": {"enabled": True},
 }
-DEFAULT_QUIET = {"enabled": True, "start": "22:00", "end": "07:00"}
+DEFAULT_QUIET = {"enabled": True, "start": "22:00", "end": "07:00", "morning_summary": False}
+
+# The quiet-hours summary is sent (or retried) for this long after quiet hours end, then skipped.
+SUMMARY_GRACE_S = 3 * 3600
+SUMMARY_RETRY_S = 600
+SUMMARY_LINES = 8
 
 
 def ensure_rules(db: Database) -> None:
@@ -101,6 +108,32 @@ def in_quiet_hours(quiet: dict, ts: float | None = None) -> bool:
     return s <= m < e if s < e else (m >= s or m < e)
 
 
+def _last_quiet_end(quiet: dict, ts: float) -> tuple[float, float]:
+    """The last time quiet hours ended, and the time they ended the day before."""
+    h, m = (int(x) for x in quiet.get("end", "07:00").split(":"))
+
+    def at(d: date) -> float:
+        return datetime(d.year, d.month, d.day, h, m, tzinfo=TZ).timestamp()
+    day = datetime.fromtimestamp(ts, TZ).date()
+    if at(day) > ts:
+        day -= timedelta(days=1)
+    return at(day), at(day - timedelta(days=1))
+
+
+def _summary_body(rows: list[dict]) -> str:
+    """One line per different alert (repeats are counted), in the order they first happened."""
+    seen: dict[tuple, list] = {}  # (vehicle, title) -> [first time, count]
+    for r in rows:
+        seen.setdefault((r["vehicle_id"], r["title"]), [r["ts"], 0])[1] += 1
+    lines = []
+    for (_, title), (first, n) in list(seen.items())[:SUMMARY_LINES]:
+        short = f"{title[:97]}..." if len(title) > 100 else title
+        lines.append(f"{datetime.fromtimestamp(first, TZ):%H:%M} {short}" + (f" ({n} times)" if n > 1 else ""))
+    if len(seen) > SUMMARY_LINES:
+        lines.append(f"and {len(seen) - SUMMARY_LINES} more in Activity")
+    return "\n".join(lines)
+
+
 class Notifier:
     def __init__(self, db: Database, store: SecretStore, public_url: str = "", synthetic: bool = False):
         self.db = db
@@ -111,12 +144,22 @@ class Notifier:
         ensure_rules(db)
 
     # -- config ---------------------------------------------------------------
-    def channels(self) -> dict:
+    def _channel_settings(self) -> dict:
         saved = self.db.get_setting("notify_channels", {}) or {}
         out = json.loads(json.dumps(DEFAULT_CHANNELS))
         for k, v in saved.items():
             if k in out and isinstance(v, dict):
                 out[k].update(v)
+        return out
+
+    def _has_channel(self) -> bool:
+        """Is there anything to send to right now?"""
+        ch = self._channel_settings()
+        return bool((ch["webhook"].get("enabled") and ch["webhook"].get("url"))
+                    or (ch["webpush"].get("enabled") and self.db.one("SELECT id FROM push_subscriptions LIMIT 1")))
+
+    def channels(self) -> dict:
+        out = self._channel_settings()
         secret = self.store.get("notify_channel_secrets") or {}
         if secret.get("webhook_secret"):
             out["webhook"]["secret"] = secret["webhook_secret"]
@@ -173,26 +216,69 @@ class Notifier:
         if self.synthetic:
             title = "[Demo] " + title
         with self._lock:
+            quiet = not force and not rule["bypass_quiet"] and in_quiet_hours(self.quiet(), now)
             if not force:
-                # Within the rule's cooldown: already sent, suppressed or with nothing to send to. And for condition
-                # rules (re-checked on every poll), whatever the cooldown (even 0): a failed, unfinished, undeliverable
-                # or quiet-hours attempt is retried after 10 minutes at most, so a persisting condition never floods
-                # the history. Event rules (each alert is a new event) are not held back by that.
+                # The cooldown counts per vehicle. An alert that was sent holds back repeats for the whole cooldown.
+                # One that never reached anyone only holds back another that would not reach anyone either (so the
+                # history is not flooded): "quiet" while quiet hours last, "no_channel" while there is none.
+                # Condition rules (re-checked on every poll) also wait 10 minutes after a failed or unfinished
+                # attempt, and between history entries when the cooldown is 0. Event rules (each alert is a new
+                # event) are not held back by that.
+                unreached = ["quiet"] if quiet else [] if self._has_channel() else ["no_channel"]
+                held, retry = ["sent", *unreached], ["sending", "failed", *unreached]
                 cooldown_cut = now - rule["cooldown_min"] * 60 if rule["cooldown_min"] > 0 else now + 1
                 condition = kind in RULES and not RULES[kind]["events"]
                 recent = self.db.one(
-                    "SELECT id FROM notification_log WHERE rule_kind = ? AND dedupe_key = ? AND "
-                    "((ts > ? AND status IN ('sent', 'quiet', 'no_channel')) OR (ts > ? AND status IN ('sending', 'failed', 'no_channel', 'quiet')))",
-                    (kind, dedupe_key, cooldown_cut, now - 600 if condition else now + 1))
+                    "SELECT id FROM notification_log WHERE rule_kind = ? AND dedupe_key = ? AND vehicle_id IS ? AND "
+                    f"((ts > ? AND status IN ({_marks(held)})) OR (ts > ? AND status IN ({_marks(retry)})))",
+                    (kind, dedupe_key, vehicle_id, cooldown_cut, *held, now - 600 if condition else now + 1, *retry))
                 if recent:
                     return "duplicate"
-            if not force and not rule["bypass_quiet"] and in_quiet_hours(self.quiet(), now):
+            if quiet:
                 self.db.insert("notification_log", {"ts": now, "vehicle_id": vehicle_id, "rule_kind": kind,
                                                     "dedupe_key": dedupe_key, "title": title, "body": body, "status": "quiet"})
                 return "quiet"
             log_id = self.db.insert("notification_log", {"ts": now, "vehicle_id": vehicle_id, "rule_kind": kind,
                                                          "dedupe_key": dedupe_key, "title": title, "body": body,
                                                          "status": "sending"})
+        threading.Thread(target=self._deliver, args=(log_id, title, body), daemon=True).start()
+        return "sent"
+
+    def check_summary(self, now: float | None = None) -> str | None:
+        """Once after quiet hours end: one message listing the alerts they held back (quiet_hours.morning_summary,
+        off by default). The service loop calls it on every pass; it does nothing unless a summary is due.
+        Returns "sent" when a delivery was started, else None."""
+        now = now or time.time()
+        quiet = self.quiet()
+        if not quiet["enabled"] or quiet["morning_summary"] is not True or in_quiet_hours(quiet, now):
+            return None
+        end, previous_end = _last_quiet_end(quiet, now)
+        if not end <= now <= end + SUMMARY_GRACE_S:
+            return None
+        with self._lock:
+            if (self.db.get_setting("quiet_summary", None) or {}).get("done") == end:
+                return None
+            key = f"summary:{end:.0f}"
+            last = self.db.one("SELECT ts, status FROM notification_log WHERE rule_kind = 'quiet_summary' AND dedupe_key = ? "
+                               "ORDER BY ts DESC LIMIT 1", (key,))
+            if last and last["status"] == "sent":
+                self.db.set_setting("quiet_summary", {"done": end})
+                return None
+            if last and last["ts"] > now - SUMMARY_RETRY_S:
+                return None  # being delivered, or failed a moment ago
+            if not self._has_channel():
+                return None
+            # Alerts older than the last delivered summary were in it (matters when the quiet hours are changed).
+            after = self.db.scalar("SELECT MAX(id) FROM notification_log WHERE rule_kind = 'quiet_summary' AND status = 'sent'") or 0
+            rows = self.db.query("SELECT ts, vehicle_id, title FROM notification_log WHERE id > ? AND ts >= ? AND ts <= ? "
+                                 "AND status = 'quiet' ORDER BY ts, id", (after, previous_end, now))
+            if not rows:
+                self.db.set_setting("quiet_summary", {"done": end})
+                return None
+            title = f"{'[Demo] ' if self.synthetic else ''}{len(rows)} alert{'' if len(rows) == 1 else 's'} during quiet hours"
+            body = _summary_body(rows)
+            log_id = self.db.insert("notification_log", {"ts": now, "rule_kind": "quiet_summary", "dedupe_key": key,
+                                                         "title": title, "body": body, "status": "sending"})
         threading.Thread(target=self._deliver, args=(log_id, title, body), daemon=True).start()
         return "sent"
 
@@ -259,6 +345,10 @@ def _pem_to_der_b64(pem: str) -> str:
     return base64.urlsafe_b64encode(der).decode().rstrip("=")
 
 
+def _marks(values: list[str]) -> str:
+    return ", ".join("?" for _ in values)
+
+
 def _title(vehicle_name: str, text: str) -> str:
     return f"{vehicle_name}: {text}" if vehicle_name else text
 
@@ -276,6 +366,8 @@ def _event_body(event: dict) -> str:
         parts.append(f"{d['voltage']:.1f} V")
     if d.get("distance_m") is not None:
         parts.append(f"moved about {d['distance_m'] / 1000:.1f} km" if d["distance_m"] >= 1000 else f"moved about {d['distance_m']} m")
+    if d.get("down_for_s") is not None:
+        parts.append(f"Down for about {max(1, round(d['down_for_s'] / 60))} min")
     if d.get("message"):
         parts.append(str(d["message"]))
     return ", ".join(parts) or event["title"]
