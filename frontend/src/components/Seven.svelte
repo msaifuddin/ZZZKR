@@ -3,13 +3,13 @@
   import { cubicOut } from 'svelte/easing';
   import { angles, markers, dragPosition, angleWeight } from '../lib/angles';
   import TyreReadings from './TyreReadings.svelte';
-  import { attention, openParts, reportAge, sentryLabel } from '../lib/vehicleSummary';
+  import PositionReadings from './PositionReadings.svelte';
+  import { attention, openParts, positionsSummary, reportAge, sentryLabel } from '../lib/vehicleSummary';
   import { fmtMinutes, fmtNum } from '../lib/format';
   import { chargeText } from '../lib/labels';
   import Icon from './Icon.svelte';
   import StateToggle from './StateToggle.svelte';
   import { vehicleFinish, commands, parts, reported, stateLabel, type Part, type Sections } from '../lib/seven';
-  import type { Pos } from '../lib/types';
 
   let { s, unit, now, colour, saved, available, send, blocked = '', autoSentry = null }:
     { s: Sections; unit:"kpa"|"psi"; now:number; colour: string; saved?: string; available: (id:string)=>boolean;
@@ -82,16 +82,22 @@
   const icons = {doors:'lock', windows:'window', boot:'boot', frunk:'frunk', shade:'sun', lights:'flash', port:'plug', sentry:'sentry'};
   // Single actions are buttons. Pairs are one toggle that follows the car's report, as on Controls.
   const labels: Record<string,string> = {boot_open:'Release latch',frunk_open:'Release latch',flash:'Flash lights'};
-  const toggleLabel: Partial<Record<Part,string>> = {doors:'Central locking',windows:'Windows open',port:'Charge port open',shade:'Sunshade open',sentry:'Sentry mode'};
+  const toggleLabel: Partial<Record<Part,string>> = {doors:'Central locking',port:'Charge port open',shade:'Sunshade open',sentry:'Sentry mode'};
   const value=$derived(reported(s,part));
   const options=$derived(commands[part].filter(available));
   const paired=$derived(commands[part].length===2);
   // commands lists the "on" side first (lock, open, on).
   const nextCommand=$derived(value==null ? undefined : commands[part][value ? 1 : 0]);
-  const positions:Record<Pos,string> = {fl:'Front left',fr:'Front right',rl:'Rear left',rr:'Rear right'};
-  const keys=Object.keys(positions) as Pos[];
-
+  // Doors and windows are headed by what is open; the lock state has its own row.
+  const headline=$derived(part==='doors' ? positionsSummary(s?.security.doors)
+    : part==='windows' ? positionsSummary(s?.windows.windows,s?.windows.any_open) : stateLabel(part,value));
 </script>
+
+{#snippet toggle()}
+  <StateToggle on={value} label={toggleLabel[part] ?? parts[part]}
+    disabled={!!blocked || !nextCommand || !options.includes(nextCommand) || (nextCommand==='charge_lid_close' && s?.charging.plugged===true)}
+    onturn={()=>{ if(nextCommand) send(nextCommand); }}/>
+{/snippet}
 
 <section class="studio card" id="vehicle" aria-label="Vehicle overview">
   <div class="display">
@@ -161,7 +167,7 @@
   {#if expanded || showParts}
   <div class="panel">
     {#if showParts}
-    <div class="parts">
+    <div class="parts" role="group" aria-label="Vehicle parts">
       {#each ids as id}
         <button class="part" class:notice={attention(s,id)} aria-pressed={expanded && part===id} onclick={()=>select(id)}>
           <Icon name={icons[id]} size={16}/>{parts[id]}
@@ -171,20 +177,17 @@
     {/if}
     {#if expanded}
     <div class="current" aria-live="polite">
-      <div class="heading"><strong>{parts[part]}</strong><span>{stateLabel(part,value)}</span>
-        {#if paired}<StateToggle on={value} label={toggleLabel[part] ?? parts[part]}
-          disabled={!!blocked || !nextCommand || !options.includes(nextCommand) || (nextCommand==='charge_lid_close' && s?.charging.plugged===true)}
-          onturn={()=>{ if(nextCommand) send(nextCommand); }}/>{/if}
+      <div class="heading"><strong>{parts[part]}</strong><span>{headline}</span>
+        {#if paired && part!=='doors'}{@render toggle()}{/if}
         <button class="btn icon sm ghost" aria-label="Close part controls" onclick={()=>{expanded=false;showParts=false}}><Icon name="x" size={17}/></button>
       </div>
-      {#if part==='windows'||part==='doors'}
-        <div class="readings">
-        {#each keys as pos}
-          {@const open=part==='doors'?s?.security.doors[pos]?.open:s?.windows.windows[pos]?.open}
-          <div>{positions[pos]} <b class:warn={open}>{open==null?'—':open?'Open':'Closed'}</b></div>
-        {/each}
-        </div>
-        <p>{part==='doors'?'Central locking only. Open each door by hand.':'All four windows move together.'}</p>
+      {#if part==='windows'}
+        <PositionReadings label="Windows" readings={s?.windows.windows}/>
+        <p>Status only. Use the switches in the car to move a window.</p>
+      {:else if part==='doors'}
+        <PositionReadings label="Doors" readings={s?.security.doors}/>
+        <div class="heading locking"><strong>Central locking</strong><span>{stateLabel(part,value)}</span>{@render toggle()}</div>
+        <p>Locks or unlocks the whole car. It does not open or close a door.</p>
       {:else if part==='boot'||part==='frunk'}
         <p>Releases the latch only. Lift and close by hand.</p>
       {:else if part==='port'}
@@ -196,7 +199,7 @@
         <p>Controls the interior shade under the glass roof.</p>
       {:else}<p>Flash the lights to locate your car.</p>{/if}
     </div>
-    {#if blocked||!options.length}<p>{blocked||'No remote command available.'}</p>{/if}
+    {#if commands[part].length && (blocked||!options.length)}<p>{blocked||'No remote command available.'}</p>{/if}
     {#if !paired && options.length}
     <div class="actions">
       {#each options as id}
@@ -254,16 +257,18 @@
   .overview small{font-size:11px;color:var(--text-2)}
   .overview .armed strong{color:var(--accent)}
   .openings{position:relative;z-index:1;margin:10px 14px 0;padding:8px;border-radius:var(--radius-s)}
-  .overview .attention,.openings,.overview .old,.part.notice,.warn{background:var(--warning-soft);color:var(--warning)}
-  :global(:root[data-theme='light']) :is(.attention,.openings,.old,.part.notice,.warn){color:#875100}
+  .overview .attention,.openings,.overview .old,.part.notice{background:var(--warning-soft);color:var(--warning)}
+  :global(:root[data-theme='light']) :is(.attention,.openings,.old,.part.notice){color:#875100}
   .panel{padding:0 16px 14px;min-width:0}
-  .parts{display:flex;overflow-x:auto;gap:6px;padding:4px 0}
-  .part{flex:none;padding-inline:10px;font-weight:500}
+  /* Wraps to as many columns as fit, with no sideways scrolling. */
+  .parts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,8.5em),1fr));gap:8px;padding:4px 0 10px;font-size:13px}
+  .part{min-width:0;min-height:44px;padding-inline:8px;font-weight:500;overflow-wrap:anywhere}
+  .part :global(.ico){flex:none}
   .part[aria-pressed=true]{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
   .current{border-top:1px solid var(--hairline);padding-top:8px}
-  .heading,.readings div{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
   .heading span{margin-left:auto;color:var(--text-2);font-size:13px}
-  .readings{display:grid;grid-template-columns:1fr 1fr;gap:8px 14px;font-size:12px;color:var(--text-2);margin:6px 0}
+  .locking{border-top:1px solid var(--hairline);margin-top:10px;padding-top:10px;font-size:14px}
   p{font-size:13px;color:var(--text-2);margin:6px 0}
   .actions{display:flex;gap:8px;margin-top:10px}
   .actions button{flex:1}

@@ -54,8 +54,11 @@ colour. Read the badges and markers for the last reported state.
 Select a marker, or **Parts** for the full list, to see a part's reported
 state. Its switch follows the car's report; tapping it asks for confirmation
 before anything is sent. Commands here require a parked car and operator
-access. Locking and windows operate in groups. Boot and frunk buttons release
-the latch. Check the car before trying again if a command result is unknown.
+access. **Doors** and **Windows** show a separate reading for each position
+(front left, front right, rear left, rear right), or "Not reported". Central
+locking is its own switch under **Doors**: it locks or unlocks the whole car
+and does not open a door. Windows are status only. Boot and frunk buttons
+release the latch. Check the car before trying again if a command result is unknown.
 
 ## Controls
 
@@ -63,10 +66,11 @@ the latch. Check the car before trying again if a command result is unknown.
 
 Every on/off item is a switch that shows what the car reports. Tapping it
 sends the command; the switch only changes when the car confirms. If the car
-does not report an item, it is not shown.
+does not report an item, its switch is not shown.
 
-- **Security**: central locking (unlocking asks for confirmation), flash
-  lights, horn, Sentry mode.
+- **Security**: central locking for the whole car (unlocking asks for
+  confirmation), the reported state of each door, flash lights, horn, Sentry
+  mode.
 - **Air conditioning**: temperature, run time (5, 10 or 15 minutes), on/off,
   heated steering wheel.
 - **Air conditioning prestart**: weekly schedules (for example 22 °C ready at
@@ -75,8 +79,11 @@ does not report an item, it is not shown.
   below your minimum or the air conditioning is already on, and never starts
   late. **Skip next** skips one run.
 - **Departure air conditioning**: the car's own departure timer.
-- **Windows and sunshade**, **boot and frunk release** (lift and close the lid
-  by hand), **charge port**.
+- **Windows**: the reported state of each window, with how far it is open if
+  the car sends it. There is no window control, because the known cloud command
+  moves all four together.
+- **Sunshade**, **boot and frunk release** (lift and close the lid by hand),
+  **charge port**.
 - **Charging**: start/stop, charge limit, the car's charging schedule.
 
 ![Controls on desktop](screenshots/controls-desktop.png)

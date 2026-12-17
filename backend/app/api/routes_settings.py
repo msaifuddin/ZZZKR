@@ -136,7 +136,7 @@ SAFE_SHORTCUTS = {"lock", "flash", "climate", "windows_close", "sunshade_close",
 def get_ui_prefs(user=Depends(current_user), c: Ctx = Depends(ctx)):
     return c.db.get_setting(f"ui:{user.id}", None) or UiPrefs(
         home_cards=["security", "climate", "charging", "location", "health", "activity"],
-        shortcuts=["lock", "climate", "flash", "windows_close"]).model_dump()
+        shortcuts=["lock", "climate", "flash"]).model_dump()
 
 
 @router.put("/api/ui-prefs")

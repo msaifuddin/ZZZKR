@@ -78,12 +78,12 @@
 
   // General -----------------------------------------------------------------
   // [shortcut key, label, command it needs]. Only commands available for this car are offered.
-  const SHORTCUTS = [['lock', 'Lock', 'lock'], ['climate', 'Air conditioner', 'climate'], ['flash', 'Flash', 'flash'], ['windows_close', 'Close windows', 'windows_close'],
+  const SHORTCUTS = [['lock', 'Lock', 'lock'], ['climate', 'Air conditioner', 'climate'], ['flash', 'Flash', 'flash'],
     ['sunshade_close', 'Close sunshade', 'sunshade_close'], ['steering_heat_on', 'Wheel heat', 'steering_heat_on'], ['charge', 'Charging (start or stop)', 'charge_start']];
   const shortcutChoices = $derived(SHORTCUTS.filter(([, , cmd]) => app.spec(cmd)?.enabled));
   // Older saved choices used separate start/stop charging shortcuts; both now mean "charge".
   // An empty list means "never chosen" (defaults); ["none"] means every quick action was removed on purpose.
-  const savedShortcuts = $derived([...new Set((app.prefs.shortcuts.length ? app.prefs.shortcuts : ['lock', 'climate', 'flash', 'windows_close'])
+  const savedShortcuts = $derived([...new Set((app.prefs.shortcuts.length ? app.prefs.shortcuts : ['lock', 'climate', 'flash'])
     .map((k) => (k === 'charge_start' || k === 'charge_stop' ? 'charge' : k)))].filter((k) => k !== 'none'));
   async function setTheme(t: string) {
     app.prefs.theme = t as any;
@@ -465,7 +465,7 @@
       </section>
       <section class="card">
         <h2 class="h3">Home quick actions</h2>
-        <p class="hint">Up to six low-risk commands. Unlock and openings are never shortcuts; they stay on the Controls page with confirmation.</p>
+        <p class="hint">Up to six low-risk commands. Unlock and openings are never shortcuts; they stay on the Controls page with confirmation. Windows are status only.</p>
         <div class="chips">
           {#each shortcutChoices as [k, label]}
             {@const on = savedShortcuts.includes(k)}

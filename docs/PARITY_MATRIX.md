@@ -101,7 +101,7 @@ The app records each confirmed command per car, so the status becomes
 | Defrost | Yes | Removed | Removed | `ZAF DF`; the cloud never reports defrost state, so it could not be confirmed |
 | Heated steering wheel | Not stated | Controls | Built, state confirmed on AU 7X | `ZAF SW`; verified against `steerWhlHeatingSts` (`1` on, `2` off) |
 | Seat heating and ventilation | Not stated | Removed | Removed | `ZAF SH/SV` payloads unconfirmed on the AU 7X and not verifiable |
-| Windows open/close | Close / Vent / Open | Single toggle (reads reported state) | Built, AU unverified | `RWS target=window` |
+| Windows open/close | Close / Vent / Open | Status per window, no control | Removed from the app | `RWS target=window` moves all four together (worked on the car 30/11/2026). No payload for a single window is known |
 | Window vent position | Yes (~8%) | Not offered | Not available | Payload not public |
 | Sunshade open/close | Yes | Single toggle (reads reported state) | Built, confirmed on car (30/11/2026) | `RWS target=sunshade` |
 | Frunk release | Yes | Controls, confirmation | Confirmed on car (shared account) | `RDU target=hood`. 29/11 22:15: the car reported the frunk open (`engineHoodOpenStatus`). Lift and close by hand |

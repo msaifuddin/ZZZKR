@@ -55,7 +55,7 @@ Send each one, watch the three-stage tracker, and check the car.
 |---|---|---|---|
 | C1 | Unlock (confirm in the dialog) | Confirmed; audit entry with your name | Passed 29/11/2026 (verified) |
 | C2 | Lock again | Confirmed | Passed 29/11/2026 |
-| C3 | Windows (single toggle) open, then close | Confirmed each time | Passed 30/11/2026 (open and close both work on the car) |
+| C3 | Windows (single toggle) open, then close | Confirmed each time | Passed 30/11/2026 (open and close both work on the car). The toggle has since been removed from the app; windows are status only |
 | C4 | Release boot latch | Latch releases; car reports the boot open (lift by hand) | Passed: confirmed by the car once (shared account). An earlier 29/11/2026 try only unlocked |
 | C5 | Release frunk | Latch releases; car reports the frunk open | Passed 29/11/2026 22:15 (verified, shared account) |
 | C6 | Charge port (single toggle) open/close | Reliable open and close | Passed 29/11/2026 (open + close both verified) |

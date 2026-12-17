@@ -31,8 +31,10 @@ export const parts = {
   shade: 'Sunshade', port: 'Charge port', lights: 'Lights', sentry: 'Sentry'
 };
 export type Part = keyof typeof parts;
+// Windows have no command here: the cloud only offers one that moves all four together,
+// and no command for a single window is known. Doors are central locking only.
 export const commands: Record<Part,string[]> = {
-  doors:['lock','unlock'], windows:['windows_open','windows_close'], frunk:['frunk_open'],
+  doors:['lock','unlock'], windows:[], frunk:['frunk_open'],
   boot:['boot_open'], port:['charge_lid_open','charge_lid_close'], shade:['sunshade_open','sunshade_close'],
   lights:['flash'], sentry:['sentry_on','sentry_off']
 };

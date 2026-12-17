@@ -58,7 +58,6 @@
         s?.climate.ac_on ? 'Air conditioning off' : 'Air conditioning on'),
     },
     flash: { label: 'Flash', icon: 'flash', cmd: 'flash', run: () => app.send('flash'), ready: true },
-    windows_close: { label: 'Close windows', icon: 'window', cmd: 'windows_close', run: () => app.send('windows_close'), ready: true },
     sunshade_close: { label: 'Close shade', icon: 'sun', cmd: 'sunshade_close', run: () => app.send('sunshade_close'), ready: true },
     steering_heat_on: {
       label: 'Wheel heat', icon: 'wheel', cmd: 'steering_heat_on', active: s?.climate.steering_heat === true, ready: s?.climate.steering_heat != null,
@@ -69,8 +68,9 @@
       ready: s?.charging.plugged === true || charging, run: () => app.send(charging ? 'charge_stop' : 'charge_start'),
     },
   });
+  // Saved keys with no definition above (such as the removed windows_close) are dropped.
   // Older saved choices used separate start/stop charging shortcuts; both now mean the one charging shortcut.
-  const shortcuts = $derived([...new Set((app.prefs.shortcuts.length ? app.prefs.shortcuts : ['lock', 'climate', 'flash', 'windows_close'])
+  const shortcuts = $derived([...new Set((app.prefs.shortcuts.length ? app.prefs.shortcuts : ['lock', 'climate', 'flash'])
     .map((k) => (k === 'charge_start' || k === 'charge_stop' ? 'charge' : k)))]
     .filter((k) => k !== 'none' && shortcutDefs[k]?.ready && app.spec(shortcutDefs[k].cmd)?.enabled));
   const busy = $derived(app.busy);

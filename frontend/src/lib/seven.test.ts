@@ -15,6 +15,7 @@ it('shows unknown and distinguishes lock state from opening status',()=>{
   expect(stateLabel('doors',false)).toBe('Unlocked');
   expect(stateLabel('port',reported({charging:{lid:'closed'}} as Sections,'port'))).toBe('Closed');
   expect(commands.doors).toEqual(['lock','unlock']);
+  expect(commands.windows).toEqual([]); // the only known command moves all four together
   expect(commands.boot).toEqual(['boot_open']);
   expect(commands.frunk).toEqual(['frunk_open']);
 });

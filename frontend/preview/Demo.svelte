@@ -20,7 +20,6 @@
  function send(id){
    let open=id.endsWith('_open');
    if(id==='lock'||id==='unlock')s.security.locked=id==='lock';
-   if(id.startsWith('windows')){s.windows.any_open=open;for(let w of Object.values(s.windows.windows))w.open=open}
    if(id.startsWith('sunshade'))s.windows.sunshade.open=open;
    if(id.startsWith('charge'))s.charging.lid=open?'open':'closed';
    if(id.startsWith('sentry'))s.modes.sentry=id==='sentry_on';
@@ -48,6 +47,10 @@
         const wheel=s.health.tyres.fl;
         wheel.warning=!wheel.warning;wheel.pressure_kpa=wheel.warning?195:256;
       }}>{s.health.tyres.fl.warning?'Clear warning':'Simulate warning'}</button>
+      <button class="btn sm" onclick={()=>{
+        const open=!s.windows.windows.rl.open;
+        s.windows.windows.rl={open,position:open?40:0};s.windows.any_open=open;
+      }}>{s.windows.windows.rl.open?'Clear open window':'Simulate open window'}</button>
       <button class="btn sm" onclick={()=>location.reload()}>Reset demo</button>
     </div>
   {/if}

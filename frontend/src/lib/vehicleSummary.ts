@@ -3,6 +3,8 @@ import { openings, POS_LABEL } from './labels';
 import type { Part, Sections } from './seven';
 import type { Pos, Tyre } from './types';
 
+type Reading = { open: boolean | null; position?: number | null };
+
 export const corners = Object.keys(POS_LABEL) as Pos[];
 
 export function tyreWarning(t?: Tyre) {
@@ -17,6 +19,23 @@ export function openParts(s:Sections|null) {
   if (s?.windows.any_open && !corners.some(p=>s.windows.windows[p]?.open)) list.push('Window');
   if (s?.charging.lid==='open') list.push('Charge port');
   return list;
+}
+
+/** One door or window, as the car reports it. */
+export function positionText(r?:Reading) {
+  if(r?.open==null)return 'Not reported';
+  if(!r.open)return 'Closed';
+  return r.position!=null ? `Open ${r.position}%` : 'Open';
+}
+
+/** Headline for the four doors or windows. "All closed" needs every one of them reported. */
+export function positionsSummary(readings:Partial<Record<Pos,Reading>>|undefined, anyOpen:boolean|null=null) {
+  const values=corners.map(p=>readings?.[p]?.open ?? null);
+  const open=values.filter(v=>v===true).length;
+  if(open)return open===corners.length ? 'All open' : `${open} open`;
+  if(anyOpen)return 'At least one open';
+  if(values.every(v=>v===false))return 'All closed';
+  return values.some(v=>v===false) ? 'Not all reported' : 'Unknown';
 }
 
 export function attention(s:Sections|null,id:Part) {

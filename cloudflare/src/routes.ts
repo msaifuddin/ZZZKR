@@ -490,7 +490,7 @@ export class App {
     on("GET", "/api/ui-prefs", async (c) => {
       const u = await this.user(c);
       return this.db.getSetting(`ui:${u.id}`, null) || { theme: "system", home_cards: ["security", "climate", "charging", "location", "health", "activity"],
-        shortcuts: ["lock", "climate", "flash", "windows_close"], vehicle_id: null };
+        shortcuts: ["lock", "climate", "flash"], vehicle_id: null };
     });
     on("PUT", "/api/ui-prefs", async (c) => {
       const u = await this.user(c);

@@ -2,11 +2,13 @@
   import Icon from '../components/Icon.svelte';
   import Fresh from '../components/Fresh.svelte';
   import Toggle from '../components/Toggle.svelte';
+  import PositionReadings from '../components/PositionReadings.svelte';
   import StateToggle from '../components/StateToggle.svelte';
   import Schedules from '../components/Schedules.svelte';
   import { app } from '../lib/store.svelte';
   import { link } from '../lib/router.svelte';
   import { asOf, fmtDateTime, fmtAge, sydneyInput, sydneyToMs } from '../lib/format';
+  import { positionsSummary } from '../lib/vehicleSummary';
   import type { CommandSpec } from '../lib/types';
 
   const s = $derived(app.s);
@@ -102,10 +104,14 @@
     </div>
     {#if s?.security.locked != null}
       <div class="line first">
-        <div><div class="lt">Central locking {@render badge('lock')}</div><div class="ls">{s.security.locked ? 'Locked' : 'Unlocked'}. Unlocking asks for confirmation.</div></div>
+        <div><div class="lt">Central locking {@render badge('lock')}</div><div class="ls">{s.security.locked ? 'Locked' : 'Unlocked'}. Locks or unlocks the whole car; it does not open a door. Unlocking asks for confirmation.</div></div>
         <StateToggle on={s.security.locked} label="Central locking" pending={pendingFor(['lock', 'unlock'])}
           disabled={off || !visible(s.security.locked ? 'unlock' : 'lock')} onturn={(v) => app.send(v ? 'lock' : 'unlock')} />
       </div>
+    {/if}
+    {#if s}
+      <div class="sub-h">Doors <span class="faint small">{positionsSummary(s.security.doors)}</span></div>
+      <PositionReadings label="Doors" readings={s.security.doors} />
     {/if}
     <div class="btn-row">
       {#if visible('flash')}<button class="btn" disabled={off} onclick={() => app.send('flash')}><Icon name="flash" size={18} />Flash lights</button>{/if}
@@ -177,12 +183,10 @@
     <div class="card-head"><div class="card-title"><Icon name="window" size={18} />Windows and sunshade</div>
       <Fresh reported={s?.windows.reported_at} fetched={s?.windows.fetched_at} compact label="Windows" />
     </div>
-    {#if s?.windows.any_open != null}
-      <div class="line">
-        <div><div class="lt">Windows open</div><div class="ls">{s.windows.any_open ? 'At least one open' : 'All closed'}</div></div>
-        <StateToggle on={s.windows.any_open} label="Windows open" pending={pendingFor(['windows_open', 'windows_close'])}
-          disabled={off || (s.windows.any_open ? !visible('windows_close') : !visible('windows_open'))} onturn={(v) => app.send(v ? 'windows_open' : 'windows_close')} />
-      </div>
+    {#if s}
+      <div class="sub-h first">Windows <span class="faint small">{positionsSummary(s.windows.windows, s.windows.any_open)}</span></div>
+      <PositionReadings label="Windows" readings={s.windows.windows} />
+      <p class="ls">Status only. Use the switches in the car to move a window.</p>
     {/if}
     {#if s?.windows.sunshade.open != null}
       <div class="line">
@@ -280,6 +284,7 @@
   .chip.on { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
   .chip:disabled { opacity: 0.5; }
   .sub-h { font-size: 13px; font-weight: 600; margin: 16px 0 8px; display: flex; gap: 8px; align-items: center; }
+  .sub-h.first { margin-top: 0; }
   .limit { display: flex; align-items: center; gap: 12px; }
   .limit input { flex: 1; accent-color: var(--accent); height: 28px; }
   .limit b { min-width: 46px; text-align: right; font-size: 17px; }

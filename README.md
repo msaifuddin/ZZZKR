@@ -49,9 +49,10 @@ Screenshots use the built-in demo with made-up data. More in
   Below it: quick actions, cabin temperature, where the car is parked and
   recent activity. Values the car does not report are never guessed.
 - **Controls**: central locking, flash, horn, Sentry, air conditioning with
-  temperature and run time, heated steering wheel, windows, sunshade, boot and
+  temperature and run time, heated steering wheel, sunshade, boot and
   frunk release, charge port, start/stop charging, charge limit, charging
-  schedule, departure timer and weekly air conditioning prestart. Every
+  schedule, departure timer and weekly air conditioning prestart. Each door
+  and window has its own status reading. Every
   command shows three stages: sent, accepted, and confirmed by the car.
 - **Energy**: charging sessions with energy and cost (Australian
   time-of-use tariffs, editable), battery and range history, distance from the
@@ -229,6 +230,9 @@ Full details, including what to do if something leaks:
   be confirmed: closing the boot, the panic alarm, camp, car wash and pet
   modes, a part-open (vent) window position, defrost, seat heating and
   ventilation, and powered boot opening (owner accounts only).
+- Windows are status only. The known cloud command moves all four together and
+  no command for a single window is known, so the app has no window control.
+- Central locking covers the whole car. No command opens a door.
 - Flash and horn can not be confirmed (the car does not report them).
 - In-car features (cameras, sentry clips, lock sounds) need software on the
   car and are not part of this app.
