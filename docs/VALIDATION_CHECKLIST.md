@@ -43,7 +43,7 @@ Send each one, watch the three-stage tracker, and check the car.
 | B2 | Lock (car unlocked first) | "Done - the car confirms it" | Mirrors fold / lock chirp | Passed 29/11/2026 (verified) |
 | B3 | Climate on 22°, 5 min | Confirmed | Fan running, cabin temperature moves | Passed 29/11/2026 (verified) |
 | B4 | Climate stop | Confirmed | Fan stops | Passed 29/11/2026 |
-| B5 | Heated steering wheel on/off | Confirmed | Wheel warms | Passed 30/11/2026 |
+| B5 | Heated steering wheel on/off | Confirmed | Wheel warms | The car reported it on and off (see D4); date not recorded |
 | B6 | Sunshade (single toggle) | Confirmed | Shade moves | Passed 30/11/2026 |
 | B7 | Charge limit to a different value | Confirmed | Car's charge settings show the new limit | |
 | B8 | Charging schedule save, then turn off | Confirmed each time | Car's schedule screen | |

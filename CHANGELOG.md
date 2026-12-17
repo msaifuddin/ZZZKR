@@ -2,7 +2,7 @@
 
 Written by `scripts/release.mjs` from `frontend/src/releases.json`. How to update: [README](README.md#update).
 
-## 1.0.0-rc.2 (2026-12-18)
+## 1.0.0 (2026-12-18)
 
 **Important update.**
 

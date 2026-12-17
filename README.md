@@ -268,6 +268,8 @@ The same app also runs as a Python server in Docker on your own hardware, with
 its own logins and household roles: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)
 and [docs/SETUP_LIVE.md](docs/SETUP_LIVE.md). It also has a demo mode with a
 simulated car.
+It is covered by automated tests; the version in daily use is the Cloudflare
+one.
 
 ## How it works
 

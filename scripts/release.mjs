@@ -75,9 +75,10 @@ async function publish(yes) {
   if (git(["status", "--porcelain"])) die("there are uncommitted changes.");
   if (git(["branch", "--show-current"]) !== "main") die("switch to main first.");
   // Git and the GitHub release must go to the same repository.
-  for (const k of ["remote.origin.url", "remote.origin.pushurl"]) {
-    const url = git(["config", "--get", k], { ok: true });
-    if (url ? !new RegExp(`^(https://([^@/]+@)?|ssh://git@|git@)github\\.com[:/]${REPO}(\\.git)?/?$`, "i").test(url) : k.endsWith(".url")) die(`origin is not ${REPO}, so nothing was published.`);
+  const ours = new RegExp(`^(https://([^@/]+@)?|ssh://git@|git@)github\\.com[:/]${REPO}(\\.git)?/?$`, "i");
+  for (const push of [[], ["--push"]]) {
+    const urls = git(["remote", "get-url", "--all", ...push, "origin"], { ok: true });
+    if (!urls || !urls.split("\n").every((u) => ours.test(u.trim()))) die(`origin is not (only) ${REPO}, so nothing was published.`);
   }
   git(["fetch", "--quiet", "--tags", "origin"]);
   if (git(["merge-base", "--is-ancestor", "origin/main", "HEAD"], { ok: true }) === null) die("main is behind GitHub. Pull first.");
@@ -99,7 +100,8 @@ async function publish(yes) {
   await github(token, "POST", `https://uploads.github.com/repos/${REPO}/releases/${draft.id}/assets?name=release.json`, source);
   if (!tagged) git(["tag", tag]);
   git(["push", "--quiet", "--atomic", "origin", "HEAD:refs/heads/main", `refs/tags/${tag}`]);
-  if (!git(["ls-remote", "origin", `refs/tags/${tag}`]).startsWith(head)) die(`${tag} on GitHub is not this commit. The release is still a draft.`);
+  // A tag made with "git tag -a" has its own id; the ^{} line then names the commit.
+  if (!git(["ls-remote", "origin", `refs/tags/${tag}`, `refs/tags/${tag}^{}`]).split("\n").some((l) => l.startsWith(head))) die(`${tag} on GitHub is not this commit. The release is still a draft.`);
   const done = await github(token, "PATCH", `${api}/${draft.id}`, { draft: false, make_latest: "true" });
   console.log(`Published: ${done.html_url}`);
 }

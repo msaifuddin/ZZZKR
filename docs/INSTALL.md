@@ -253,8 +253,8 @@ Open the `zzzkr` folder in the agent and say:
 From the `cloudflare` folder:
 
 ```bash
-npm run update                  # shows what is new, downloads it and deploys it
 npm run update -- --check       # shows which Worker and what is new; installs nothing
+npm run update                  # shows the same, then downloads and deploys it
 ```
 
 It stops without changing anything if you edited ZZZKR's own files, and only
@@ -283,10 +283,11 @@ the `zzzkr` folder; after that, use any way above:
 
 ```bash
 git pull
-cd cloudflare && npm install --include=dev && node scripts/setup.mjs
+cd cloudflare && npm install --include=dev && node scripts/setup.mjs --update
 ```
 
-If `git pull` says `package-lock.json` would be overwritten, run `git stash`
+If it says there is no such Worker, you are signed in to another Cloudflare
+account; nothing was deployed. If `git pull` says `package-lock.json` would be overwritten, run `git stash`
 (it puts your local changes aside) and pull again.
 
 ### Downloaded as a ZIP, or the folder is gone

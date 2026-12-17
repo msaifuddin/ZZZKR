@@ -16,6 +16,10 @@ const here = dirname(dirname(fileURLToPath(import.meta.url))); // the cloudflare
 const root = join(here, "..");
 const args = process.argv.slice(2);
 const CHECK = args.includes("--check");
+if (args.includes("--help")) {
+  console.log("npm run update                 get the newest version from GitHub and deploy it\nnpm run update -- --check      show what is new; installs nothing\nOther options go to setup.mjs; see: node scripts/setup.mjs --help");
+  process.exit(0);
+}
 const fail = (m) => { console.error(`\nERROR: ${m}`); process.exit(1); };
 function git(a, required = true) {
   const r = spawnSync("git", a, { cwd: root, encoding: "utf8" });
@@ -49,19 +53,17 @@ if (!behind) console.log("\n    Nothing new to download. Settings > About in the
 else if (!fresh.length) console.log("\n    There are changes without a new version number.");
 if (CHECK) process.exit(0);
 
-if (behind) {
-  if (ahead) fail("this folder has its own commits, so it can not simply move to the new version. Merge them yourself, then run: node scripts/setup.mjs");
-  const changed = (git(["status", "--porcelain", "--untracked-files=no"]) || "").split("\n").filter(Boolean).map((l) => l.slice(3));
-  // npm sometimes rewrites the lock files by itself. Put those changes aside (nothing is lost); stop for anything else.
-  const locks = changed.filter((f) => /^(frontend|cloudflare)\/package-lock\.json$/.test(f));
-  const yours = changed.filter((f) => !locks.includes(f));
-  if (yours.length) fail(`you changed these files, so nothing was updated:\n    ${yours.join("\n    ")}\nKeep your changes with "git stash", update, then "git stash pop". Or undo them with "git checkout -- FILE".`);
-  if (locks.length) {
-    git(["-c", "user.name=zzzkr-update", "-c", "user.email=update@localhost", "stash", "push", "--quiet", "-m", "package-lock.json before the ZZZKR update", "--", ...locks]);
-    console.log(`\n    ${locks.join(" and ")} had local changes; they are saved in "git stash list".`);
-  }
-  git(["merge", "--ff-only", "--quiet", upstream]);
+if (behind && ahead) fail("this folder has its own commits, so it can not simply move to the new version. Merge them yourself, then run: node scripts/setup.mjs --update");
+const changed = (git(["status", "--porcelain", "--untracked-files=no"]) || "").split("\n").filter(Boolean).map((l) => l.slice(3));
+// npm sometimes rewrites the lock files by itself. Put those changes aside (nothing is lost); stop for anything else.
+const locks = changed.filter((f) => /^(frontend|cloudflare)\/package-lock\.json$/.test(f));
+const yours = changed.filter((f) => !locks.includes(f));
+if (yours.length) fail(`you changed these files, so nothing was updated:\n    ${yours.join("\n    ")}\nKeep your changes with "git stash", update, then "git stash pop". Or undo them with "git checkout -- FILE".\nTo deploy them as they are: node scripts/setup.mjs --update`);
+if (locks.length) {
+  git(["-c", "user.name=zzzkr-update", "-c", "user.email=update@localhost", "stash", "push", "--quiet", "-m", "package-lock.json before the ZZZKR update", "--", ...locks]);
+  console.log(`\n    ${locks.join(" and ")} had local changes; they are saved in "git stash list".`);
 }
+if (behind) git(["merge", "--ff-only", "--quiet", upstream]);
 const now = JSON.parse(readFileSync(join(root, "frontend", "src", "releases.json"), "utf8"))[0].version;
 console.log(`\n==> Deploying ${now} to "${worker}" (your data, keys and settings stay as they are)`);
 const r = spawnSync(process.execPath, [join(here, "scripts", "setup.mjs"), "--update", ...args], { cwd: here, stdio: "inherit" });

@@ -1,6 +1,6 @@
 [
   {
-    "version": "1.0.0-rc.2",
+    "version": "1.0.0",
     "date": "2026-12-18",
     "important": true,
     "summary": "First stable version, used daily on an Australian 7X with a shared account. If you installed before 9 December 2026, update: older versions can no longer sign in to Zeekr.",
