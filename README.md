@@ -1,5 +1,7 @@
 # ZZZKR
 
+<img src="frontend/public/icons/icon-192.png" alt="ZZZKR logo: a silver Z in a silver frame on black" width="120" height="120">
+
 A web app for the Zeekr 7X that runs on Cloudflare's free plan: live status,
 remote controls, charging history and costs, location, vehicle health, alerts
 to your phone and automations such as Auto Sentry, all from a browser on your

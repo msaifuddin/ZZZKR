@@ -1,12 +1,15 @@
 /* Service worker: offline app shell, cached map tiles, and push notifications.
    API responses are never cached here, so stale vehicle data is never served
    as if it were current. */
-const VERSION = 'v1';
-const SHELL = `shell-${VERSION}`;
-const TILES = `tiles-${VERSION}`;
+const SHELL = 'shell-v2';
+const TILES = 'tiles-v1'; // versioned on its own, so a new shell keeps the saved map tiles
+// When an icon changes, raise ?v= here, in index.html, manifest.webmanifest and
+// Logo.svelte, and raise SHELL.
+const ICON = '/icons/icon-192.png?v=2';
+const BADGE = '/icons/badge-96.png?v=2'; // white on transparent: Android uses only its shape
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(SHELL).then((c) => c.addAll(['/', '/manifest.webmanifest', '/icons/icon-192.png'])).then(() => self.skipWaiting()));
+  event.waitUntil(caches.open(SHELL).then((c) => c.addAll(['/', '/manifest.webmanifest?v=2', ICON])).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (event) => {
@@ -31,7 +34,8 @@ self.addEventListener('fetch', (event) => {
     );
     return;
   }
-  if (url.pathname.startsWith('/assets/')) {
+  // Built files have a hash in their name and icons a ?v=, so a saved copy is never out of date.
+  if (url.pathname.startsWith('/assets/') || (url.pathname.startsWith('/icons/') && url.searchParams.has('v'))) {
     event.respondWith(
       caches.open(SHELL).then(async (c) => {
         const hit = await c.match(event.request);
@@ -66,8 +70,8 @@ self.addEventListener('push', (event) => {
   event.waitUntil(
     self.registration.showNotification(data.title, {
       body: data.body,
-      icon: '/icons/icon-192.png',
-      badge: '/icons/icon-192.png',
+      icon: ICON,
+      badge: BADGE,
       data: { url: data.url },
       tag: data.title,
     }),
