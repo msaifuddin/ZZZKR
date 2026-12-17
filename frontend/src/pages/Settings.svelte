@@ -81,7 +81,7 @@
   // General -----------------------------------------------------------------
   // [shortcut key, label, command it needs]. Only commands available for this car are offered.
   const SHORTCUTS = [['lock', 'Lock', 'lock'], ['climate', 'Air conditioner', 'climate'], ['flash', 'Flash', 'flash'],
-    ['sunshade_close', 'Close sunshade', 'sunshade_close'], ['steering_heat_on', 'Wheel heat', 'steering_heat_on'], ['charge', 'Charging (start or stop)', 'charge_start']];
+    ['sunshade_close', 'Sunshade (open or close)', 'sunshade_close'], ['steering_heat_on', 'Heated steering wheel', 'steering_heat_on'], ['charge', 'Charging (start or stop)', 'charge_start']];
   const shortcutChoices = $derived(SHORTCUTS.filter(([, , cmd]) => app.spec(cmd)?.enabled));
   // Older saved choices used separate start/stop charging shortcuts; both now mean "charge".
   // An empty list means "never chosen" (defaults); ["none"] means every quick action was removed on purpose.
@@ -483,7 +483,7 @@
       </section>
       <section class="card">
         <h2 class="h3">Home quick actions</h2>
-        <p class="hint">Up to six low-risk commands. Unlock and openings are never shortcuts; they stay on the Controls page with confirmation. Windows are status only.</p>
+        <p class="hint">Up to six low-risk commands. Unlocking and releasing the boot or frunk are never shortcuts; they stay on the Controls page with confirmation. Windows are status only.</p>
         <div class="chips">
           {#each shortcutChoices as [k, label]}
             {@const on = savedShortcuts.includes(k)}

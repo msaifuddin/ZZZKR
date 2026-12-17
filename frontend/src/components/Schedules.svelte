@@ -127,7 +127,7 @@
           <Toggle checked={s.enabled} disabled={!app.canControl || saving} label="Enable {s.name}"
             onchange={(v) => saveAll(update(s.id, (x) => ({ ...x, enabled: v })), v ? 'Schedule on.' : 'Schedule off.')} />
         </div>
-        <div class="meta small muted">{s.name} - {s.temp}°C, starts {s.lead_min} min before{s.steering_heat ? ', wheel heat' : ''}</div>
+        <div class="meta small muted">{s.name} - {s.temp}°C, starts {s.lead_min} min before{s.steering_heat ? ', heated steering wheel' : ''}</div>
         {#if s.enabled && s.next_ready}
           <div class="small">{s.skip_next ? 'Next run will be skipped' : `Next: ready ${fmtDateTime(s.next_ready)}`}</div>
         {/if}

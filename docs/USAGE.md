@@ -26,8 +26,14 @@ setting stays on Sydney time until you choose.
 ![Home on a phone](screenshots/home-mobile.png)
 
 The car with its battery, range, charging, lock, Sentry and tyre status. Below
-that: **quick actions** (choose them in **Settings > General**), and cards for
-air conditioning, charging, location and recent activity.
+that: **quick actions**, and cards for air conditioning, charging, location and
+recent activity.
+
+Choose up to six quick actions in **Settings > General**: lock, air
+conditioner, flash, sunshade, heated steering wheel and charging. Except for
+flash and lock, each follows the car's report: the sunshade tile says **Open
+sunshade** when it is closed and **Close sunshade** when it is open. An action
+that can not run now is greyed out; tap it to see why.
 
 ![Home on desktop](screenshots/home-desktop.png)
 

@@ -50,31 +50,39 @@
     return places.find((p) => p.lat != null && p.lon != null && dist(l.lat!, l.lon!, p.lat, p.lon) <= p.radius_m) ?? null;
   });
 
-  // Toggle shortcuts follow the car's state; a shortcut whose state is not reported is not shown.
+  // Toggle shortcuts follow the car's state. A chosen shortcut always shows; `why` dims it and says why it can not run now.
   const charging = $derived(s?.charging.state === 'charging');
-  const shortcutDefs = $derived<Record<string, { label: string; icon: string; cmd: string; run: () => void; active?: boolean; ready: boolean }>>({
-    lock: { label: 'Lock', icon: 'lock', cmd: 'lock', run: () => app.send('lock'), active: s?.security.locked === true, ready: true },
+  const shade = $derived(s?.windows.sunshade.open ?? null);
+  const shortcutDefs = $derived<Record<string, { label: string; icon: string; cmd: string; run: () => void; active?: boolean; why?: string }>>({
+    lock: { label: 'Lock', icon: 'lock', cmd: 'lock', run: () => app.send('lock'), active: s?.security.locked === true },
     climate: {
-      label: 'Air conditioner', icon: 'fan', cmd: 'climate', active: s?.climate.ac_on === true, ready: s?.climate.ac_on != null,
+      label: 'Air conditioner', icon: 'fan', cmd: 'climate', active: s?.climate.ac_on === true,
+      why: s?.climate.ac_on == null ? 'The car has not reported whether the air conditioner is on.' : undefined,
       run: () => app.send('climate', s?.climate.ac_on ? { on: false } : { on: true, temp: Number(localStorage.getItem('climateTemp') ?? 22), duration: 15 },
         s?.climate.ac_on ? 'Air conditioning off' : 'Air conditioning on'),
     },
-    flash: { label: 'Flash', icon: 'flash', cmd: 'flash', run: () => app.send('flash'), ready: true },
-    sunshade_close: { label: 'Close shade', icon: 'sun', cmd: 'sunshade_close', run: () => app.send('sunshade_close'), ready: true },
+    flash: { label: 'Flash', icon: 'flash', cmd: 'flash', run: () => app.send('flash') },
+    sunshade_close: { // the saved key is from when this only closed it
+      label: shade == null ? 'Sunshade' : shade ? 'Close sunshade' : 'Open sunshade', icon: 'sun', cmd: shade === false ? 'sunshade_open' : 'sunshade_close', active: shade === true,
+      why: shade == null ? 'The car has not reported whether the sunshade is open.' : undefined,
+      run: () => app.send(shade ? 'sunshade_close' : 'sunshade_open'),
+    },
     steering_heat_on: {
-      label: 'Wheel heat', icon: 'wheel', cmd: 'steering_heat_on', active: s?.climate.steering_heat === true, ready: s?.climate.steering_heat != null,
+      label: 'Steering heat', icon: 'wheel', cmd: 'steering_heat_on', active: s?.climate.steering_heat === true,
+      why: s?.climate.steering_heat == null ? 'The car has not reported whether the steering wheel heat is on.' : undefined,
       run: () => app.send(s?.climate.steering_heat ? 'steering_heat_off' : 'steering_heat_on'),
     },
     charge: {
       label: charging ? 'Stop charge' : 'Charge', icon: 'bolt', cmd: charging ? 'charge_stop' : 'charge_start', active: charging,
-      ready: s?.charging.plugged === true || charging, run: () => app.send(charging ? 'charge_stop' : 'charge_start'),
+      why: charging || s?.charging.plugged === true ? undefined : s?.charging.plugged === false ? 'Plug the car in first.' : 'The car has not reported whether it is plugged in.',
+      run: () => app.send(charging ? 'charge_stop' : 'charge_start'),
     },
   });
   // Saved keys with no definition above (such as the removed windows_close) are dropped.
   // Older saved choices used separate start/stop charging shortcuts; both now mean the one charging shortcut.
   const shortcuts = $derived([...new Set((app.prefs.shortcuts.length ? app.prefs.shortcuts : ['lock', 'climate', 'flash'])
     .map((k) => (k === 'charge_start' || k === 'charge_stop' ? 'charge' : k)))]
-    .filter((k) => k !== 'none' && shortcutDefs[k]?.ready && app.spec(shortcutDefs[k].cmd)?.enabled));
+    .filter((k) => k !== 'none' && shortcutDefs[k] && app.spec(shortcutDefs[k].cmd)?.enabled));
   const busy = $derived(app.busy);
 
   const sevIcon: Record<string, string> = { security: 'lock', charging: 'bolt', driving: 'car', location: 'pin', command: 'controls', climate: 'fan', health: 'health', battery: 'battery', windows: 'window', system: 'cloud' };
@@ -122,10 +130,10 @@
   {/key}
 
   {#if shortcuts.length}
-    <section class="quick" aria-label="Quick actions">
+    <section class="quick" class:two={shortcuts.length > 5} aria-label="Quick actions">
       {#each shortcuts as k}
         {@const d = shortcutDefs[k]}
-        <button class="qa" class:on={d.active} disabled={!!busy || !app.canControl} onclick={d.run}>
+        <button class="qa" class:on={d.active} class:dim={!!d.why} title={d.why} disabled={!!busy || !app.canControl} onclick={() => (d.why ? app.toast(d.why, 'info') : d.run())}>
           <span class="qi"><Icon name={d.icon} size={22} /></span>
           <span class="ql">{d.label}</span>
         </button>
@@ -145,7 +153,7 @@
       {/if}
       <div class="row wrap">
         {#if s.climate.ac_on != null}<span class="pill {s.climate.ac_on ? 'accent' : ''}">{s.climate.ac_on ? 'Running' : 'Off'}</span>{/if}
-        {#if s.climate.steering_heat}<span class="pill accent">Wheel heat on</span>{/if}
+        {#if s.climate.steering_heat}<span class="pill accent">Heated steering wheel on</span>{/if}
         {#if s.schedules.travel_plan.active}<span class="pill info">Departure set {fmtDateTime(s.schedules.travel_plan.scheduled_at)}</span>{/if}
         {#if nextPre}<a class="pill info" href="/controls#schedules" use:link><Icon name="calendar" size={13} />{nextPre.skip ? 'Next schedule skipped' : `${nextPre.temp}° ready ${fmtDateTime(nextPre.ready)}`}</a>{/if}
       </div>
@@ -196,7 +204,7 @@
   .qi { width: 58px; height: 58px; border-radius: 20px; display: grid; place-items: center; background: var(--surface); border: 1px solid var(--hairline); box-shadow: var(--shadow); color: var(--text); transition: transform 0.1s, background 0.2s; }
   .qa:active .qi { transform: scale(0.95); }
   .qa.on .qi { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
-  .qa:disabled { opacity: 0.5; }
+  .qa:disabled, .qa.dim { opacity: 0.5; }
   .ql { text-align: center; line-height: 1.25; }
 
   .cards { margin-top: 14px; display: grid; grid-template-columns: 1fr; gap: 14px; }
@@ -212,6 +220,10 @@
   .fd { font-size: 12px; white-space: nowrap; }
   :global(.ico.inline) { display: inline; vertical-align: -2px; }
 
+  /* Six tiles do not fit across a phone: two rows of three, so none is hidden past the edge. */
+  @media (max-width: 699px) {
+    .quick.two { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 10px; }
+  }
   @media (min-width: 700px) {
     .quick { justify-content: safe center; }
     .qa { flex: 0 0 96px; }
