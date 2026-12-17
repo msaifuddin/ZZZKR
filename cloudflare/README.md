@@ -84,7 +84,8 @@ anything.
 npm install --include=dev && npm --prefix ../frontend install --include=dev   # the deploy builds the frontend too
 npm run check      # TypeScript
 npm test           # signing vectors, Web Push, time zones, and the parity replay (needs the recording below)
-npm run setup      # install or update everything (node scripts/setup.mjs)
+npm run update     # get the newest version from GitHub, then run setup (add -- --check to only look)
+npm run setup      # install, or deploy this folder's version (node scripts/setup.mjs)
 npm run deploy     # only build ../frontend, copy _headers and deploy (scripts/deploy.mjs)
 ```
 

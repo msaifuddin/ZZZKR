@@ -230,13 +230,75 @@ application too, and point notifications at it:
 
 ## Update
 
+ZZZKR shows a notice when a new version is out. **Settings > About** has your
+version, the release notes and **Check for updates**. Nothing installs by
+itself.
+
+Your data, keys and settings stay as they are, and database changes are
+applied when the new version starts. They are not undone if you go back to an
+older version, so you may want a backup first: **Settings > Data and privacy >
+Download backup**.
+
+Use the computer and the `zzzkr` folder you installed from. It holds
+`cloudflare/wrangler.jsonc`, which says which Worker is yours.
+
+### With an AI agent
+
+Open the `zzzkr` folder in the agent and say:
+
+> Update ZZZKR by following AGENTS.md.
+
+### With the update script
+
+From the `cloudflare` folder:
+
 ```bash
-cd zzzkr && git pull
+npm run update                  # shows what is new, downloads it and deploys it
+npm run update -- --check       # only shows what is new
+```
+
+It stops without changing anything if you edited ZZZKR's own files. It ends by
+running the setup script, so the [exit codes](#with-the-setup-script) are the
+same. If you keep your keys somewhere else, add `-- --keys-dir PATH`.
+
+### By hand
+
+From the `zzzkr` folder:
+
+```bash
+git pull
+cd cloudflare
+npm install --include=dev
+npm run deploy
+```
+
+### From a version before 1.0.0
+
+Those versions have no update script and no version notice. Run this once from
+the `zzzkr` folder; after that, use any way above:
+
+```bash
+git pull
 cd cloudflare && npm install --include=dev && node scripts/setup.mjs
 ```
 
-Your data stays in place. Database changes in a new version are applied when
-it starts.
+If `git pull` says `package-lock.json` would be overwritten, run
+`git checkout -- cloudflare/package-lock.json frontend/package-lock.json` and
+pull again.
+
+### Downloaded as a ZIP, or the folder is gone
+
+Get a fresh copy with `git clone https://github.com/msaifuddin/ZZZKR.git zzzkr`.
+Copy `cloudflare/wrangler.jsonc` from the old folder into the new `cloudflare`
+folder, then run `npm install --include=dev` and `node scripts/setup.mjs`
+there. If you no longer have `wrangler.jsonc`, make it again as in step 2 of
+[By hand](#by-hand), with the same Worker name, bucket and domain. Your keys
+folder (`~/zzzkr-keys/NAME/`) must still be there: setup never replaces the
+Worker's `DATA_KEY`.
+
+### Docker
+
+See [DEPLOYMENT.md](DEPLOYMENT.md#upgrades-and-migrations).
 
 ## Uninstall
 

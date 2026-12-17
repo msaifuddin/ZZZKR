@@ -1,5 +1,21 @@
 # Troubleshooting
 
+## Updates
+
+- **Which version do I have?** — **Settings > About**. If it shows no
+  **Check for updates** button, you are either not an admin or on a version
+  before 1.0.0: see [Update](INSTALL.md#update).
+- **"No release has been published yet" or "Could not read the latest
+  release"** — GitHub did not answer with a release. Try again later. The car
+  side of the app is not affected.
+- **"ZZZKR was updated" with a Reload button** — The server has a newer version
+  than the page you left open. Press **Reload**.
+- **Still the old version after updating** — Close the app completely and open
+  it again. If it stays, the deploy did not finish: run `npm run update` again
+  and read its last lines.
+- **`npm run update` says you changed files** — You or a tool edited ZZZKR's own
+  files. It names them, and how to keep or undo the changes.
+
 ## Vehicle view
 
 - **Unexpected colour** — Check **Settings > Vehicle > Exterior colour**.

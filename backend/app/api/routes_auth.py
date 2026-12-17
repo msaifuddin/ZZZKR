@@ -10,11 +10,11 @@ from pydantic import BaseModel, Field
 
 from ..localtime import tz
 from ..security import SESSION_COOKIE, hash_password, validate_password_strength, verify_password
+from ..version import VERSION
 from .deps import Ctx, client_ip, ctx, current_user
 
 router = APIRouter(prefix="/api")
 
-VERSION = "0.1.0"
 DEMO_EMAIL = "demo@example.invalid"
 # Equalise timing when the email is unknown.
 _DUMMY_HASH = hash_password("timing-equaliser-password")

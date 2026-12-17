@@ -568,6 +568,27 @@ def _shape(data: Any, depth: int = 0) -> Any:
     return type(data).__name__
 
 
+# -- updates ---------------------------------------------------------------------
+
+class UpdatesBody(BaseModel):
+    enabled: StrictBool
+
+
+@router.get("/api/updates")
+def get_updates(user=Depends(current_user), c: Ctx = Depends(ctx)):
+    return c.updates.check()
+
+
+@router.post("/api/updates/check")
+def check_updates(user=Depends(require_role("admin")), c: Ctx = Depends(ctx)):
+    return c.updates.check(manual=True)
+
+
+@router.put("/api/updates")
+def put_updates(body: UpdatesBody, user=Depends(require_role("admin")), c: Ctx = Depends(ctx)):
+    return c.updates.set_enabled(body.enabled)
+
+
 # -- health and map tiles ----------------------------------------------------------------------
 
 @router.get("/api/health")

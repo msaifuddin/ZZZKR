@@ -63,6 +63,12 @@ runs at a time.
   does not contact OpenStreetMap), the alert channels you turn on (Web Push
   via your browser's push service, your webhook), and Google Maps if you press
   **Directions**.
+- For the update check the server also downloads one public file, the latest
+  release notes, from GitHub: at most once a day when someone opens the app, or
+  when you press **Check for updates**. The request contains nothing about you,
+  the car or your version; like any download, GitHub sees where it comes from.
+  Turn it off in **Settings > About**. The app only shows the notes as text and
+  never installs anything.
 - No analytics, no tracking, no third-party scripts. The page sends strict
   security headers (Content-Security-Policy, no framing, no referrer).
 - Location history can be turned off (**Settings > Data and privacy**), and

@@ -14,6 +14,7 @@ from ..notify import Notifier
 from ..security import SESSION_COOKIE, RateLimiter, SessionManager, SessionUser
 from ..service import VehicleService
 from ..twofactor import TwoFactor
+from ..updates import Updates
 
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 
@@ -30,6 +31,7 @@ class Ctx:
     login_limiter: RateLimiter
     setup_token: str
     twofactor: TwoFactor
+    updates: Updates
 
 
 def ctx(request: Request) -> Ctx:

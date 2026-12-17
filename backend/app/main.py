@@ -25,6 +25,8 @@ from .notify import Notifier
 from .security import RateLimiter, SessionManager, hash_password
 from .twofactor import TwoFactor
 from .service import VehicleService
+from .updates import Updates
+from .version import VERSION
 
 log = logging.getLogger("app")
 
@@ -81,7 +83,7 @@ def create_app(settings: Settings | None = None, adapter=None, start_poller: boo
     c = Ctx(settings=settings, db=db, crypto=crypto, store=store,
             sessions=SessionManager(db, settings.session_days, settings.session_idle_hours),
             notifier=notifier, service=service, login_limiter=RateLimiter(10, 900), setup_token=setup_token,
-            twofactor=TwoFactor(db, crypto))
+            twofactor=TwoFactor(db, crypto), updates=Updates(db, auto=not settings.is_demo))
 
     run_poller = (not settings.disable_poller) if start_poller is None else start_poller
 
@@ -101,7 +103,7 @@ def create_app(settings: Settings | None = None, adapter=None, start_poller: boo
         yield
         service.stop()
 
-    app = FastAPI(title="ZZZKR", version=routes_auth.VERSION, lifespan=lifespan,
+    app = FastAPI(title="ZZZKR", version=VERSION, lifespan=lifespan,
                   docs_url=None, redoc_url=None, openapi_url="/api/openapi.json")
     app.state.ctx = c
 

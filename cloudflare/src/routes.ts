@@ -9,9 +9,9 @@ import { SecretStore } from "./crypto";
 import { Database, DATA_TABLES } from "./db";
 import { listRules, Notifier, RULES } from "./notify";
 import { CommandRejected, DEFAULT_POLLING, DEFAULT_PREFS, hasRole, SessionUser, VehicleService } from "./service";
+import { Updates, VERSION } from "./updates";
 import { Dict, fmtLocal, HttpError, now, timeZone, timingSafeEqualStr, validTimeZone } from "./util";
 
-export const VERSION = "0.2.0-cf";
 const RANGES: Dict = { "24h": 86400, "7d": 7 * 86400, "30d": 30 * 86400, "90d": 90 * 86400, "1y": 365 * 86400, all: 20 * 365 * 86400 };
 const SAFE_SHORTCUTS = new Set(["lock", "flash", "climate", "windows_close", "sunshade_close", "steering_heat_on", "charge", "none"]); // "none": cleared on purpose
 
@@ -64,7 +64,9 @@ export class App {
   /** Writes an encrypted R2 backup now; set by the Durable Object only when R2 backups are configured. */
   backupNow: (() => Promise<{ written: string | null; in_progress: boolean }>) | null = null;
 
+  private updates: Updates;
   constructor(private db: Database, private store: SecretStore, private notifier: Notifier, private svc: VehicleService) {
+    this.updates = new Updates(db);
     this.register();
   }
 
@@ -429,6 +431,14 @@ export class App {
       const esc = (v: any) => { const s = v === null || v === undefined ? "" : String(v); return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
       const csv = rows.length ? [cols.join(","), ...rows.map((r) => cols.map((k) => esc(r[k])).join(","))].join("\r\n") + "\r\n" : "";
       return new Response(csv, { headers: { ...headers, "content-type": "text/csv" } });
+    });
+
+    // ------------------------------------------------------------ updates
+    on("GET", "/api/updates", async (c) => { await this.user(c); return this.updates.check(); });
+    on("POST", "/api/updates/check", async (c) => { await this.role(c, "admin"); return this.updates.check(true); });
+    on("PUT", "/api/updates", async (c) => {
+      await this.role(c, "admin");
+      return this.updates.setEnabled(optBool(c.body.enabled, "enabled") ?? bad(422, "enabled is required"));
     });
 
     // ------------------------------------------------------------ settings

@@ -45,6 +45,13 @@ Browser -> Cloudflare Access -> Worker (checks the Access JWT, static files, map
   (history readable, secrets still encrypted with `DATA_KEY`).
 - A parity test replays the Python test suite's calls to the ported functions.
 
+## Versions and updates
+
+`frontend/src/releases.json` lists every version with its notes; both servers
+and the web app take their version from it. `updates.ts` / `updates.py` compare
+it with the `release.json` attached to the latest GitHub release and only
+report the difference. Making a release: [RELEASING.md](RELEASING.md).
+
 ## Decision: new backend, reuse the cloud client
 
 zeekr-dash (BSD-2) was the starting point. It works on an Australian 7X and

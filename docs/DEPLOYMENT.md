@@ -141,13 +141,21 @@ old address.
 
 ## Upgrades and migrations
 
+The app shows a notice when a new version is out. **Settings > About** has
+your version, the release notes and **Check for updates**. Nothing installs by
+itself.
+
+Take a backup first: database migrations run automatically on start and only
+move forward. Then, in the `zzzkr` folder on the server:
+
 ```bash
 git pull
-docker compose up -d --build
+docker compose up -d --build                     # without Caddy
+docker compose --profile https up -d --build     # with Caddy
 ```
 
-Database migrations run automatically on start and only move forward. Take a
-backup before upgrading.
+`docker compose logs -f zzzkr` shows it starting. Then reopen the app:
+**Settings > About** shows the new version.
 
 Upgrading an install from before the ZZZKR rename: run `docker compose down`
 before `git pull` (the service used to be called `companion`; with Caddy:

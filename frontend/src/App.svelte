@@ -8,6 +8,7 @@
   import { app } from './lib/store.svelte';
   import { link, router } from './lib/router.svelte';
   import { zoneCity } from './lib/timezone';
+  import { APP_VERSION, updates } from './lib/updates.svelte';
   import { zone } from './lib/zone.svelte';
   import Home from './pages/Home.svelte';
   import Controls from './pages/Controls.svelte';
@@ -118,6 +119,24 @@
           <Icon name="info" size={16} /><span class="txt">This device is on {zoneCity(app.deviceZone)} time, but ZZZKR uses {zoneCity(zone.name)} time.</span>
           <span class="acts"><button class="btn sm" onclick={() => app.setZone(app.deviceZone)}>Switch to {zoneCity(app.deviceZone)}</button>
             <button class="btn sm ghost" onclick={() => app.keepZone()}>Keep {zoneCity(zone.name)}</button></span>
+        </div>
+      {/if}
+      {#if updates.notice === 'reload'}
+        <div class="banner info zone" role="region" aria-label="Update">
+          <Icon name="info" size={16} /><span class="txt">ZZZKR was updated to {updates.status?.current}.</span>
+          <span class="acts"><button class="btn sm" onclick={() => location.reload()}>Reload</button></span>
+        </div>
+      {:else if updates.notice === 'available' && !(page === '/settings' && router.query.get('tab') === 'about')}
+        <div class="banner {updates.status?.important ? 'warn' : 'info'} zone" role="region" aria-label="Update">
+          <Icon name={updates.status?.important ? 'alert' : 'info'} size={16} /><span class="txt">{updates.status?.important ? 'Important update' : 'Update available'}: ZZZKR {updates.status?.latest}.</span>
+          <span class="acts"><button class="btn sm" onclick={() => router.go('/settings?tab=about')}>See what's new</button>
+            <button class="btn sm ghost" onclick={() => updates.hide()}>Later</button></span>
+        </div>
+      {:else if updates.notice === 'new'}
+        <div class="banner info zone" role="region" aria-label="What's new">
+          <Icon name="info" size={16} /><span class="txt">You now have ZZZKR {APP_VERSION}.</span>
+          <span class="acts"><button class="btn sm" onclick={() => router.go('/settings?tab=about')}>See what's new</button>
+            <button class="btn sm ghost" onclick={() => updates.markSeen()}>Close</button></span>
         </div>
       {/if}
       <main class="content">

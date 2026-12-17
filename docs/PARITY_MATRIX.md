@@ -183,6 +183,7 @@ The app records each confirmed command per car, so the status becomes
 | Watch, CarPlay, Siri | Yes | - | Not built |
 | Android Auto | No | - | Not available (category restrictions) |
 | Multi-user with roles | Share car to accounts | Admin / operator / viewer, location permission per user, own two-step sign-in. Household members need no Zeekr account: the one cloud account in Settings bridges everyone | Built, tested |
+| Version, release notes, update check | Not assessed | Settings > About, with a notice for admins when a new version is out. Never installs by itself | Built, tested offline | Reads the notes of the latest GitHub release |
 | Two-step sign-in | Not stated | Authenticator-app codes (TOTP) + one-time recovery codes; admin reset; server-side reset command | Built, tested |
 | Self-hosted without subscription | Self-host still needs a licence | Yes | Built |
 

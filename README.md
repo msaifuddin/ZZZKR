@@ -178,9 +178,33 @@ see what works on yours.
 | See why Sentry armed or waited | **Settings > Automations > Automation history** |
 | Get one message after quiet hours | **Settings > Alerts > Quiet hours > Morning summary** (off by default) |
 | Download a backup | **Settings > Data and privacy > Download backup** |
+| See your version or look for an update | **Settings > About** |
 | Let someone else use it | Add their email to the Cloudflare Access policy |
 
 More: [docs/USAGE.md](docs/USAGE.md).
+
+## Update
+
+The app tells you when there is a new version, and **Settings > About** shows
+yours, what changed and a **Check for updates** button. It never updates
+itself. Update the same way you installed:
+
+**1. Ask an AI coding agent.** Open your `zzzkr` folder in it and say:
+
+> Update ZZZKR by following AGENTS.md.
+
+**2. Run the update script yourself**, from your `zzzkr` folder:
+
+```bash
+cd cloudflare
+npm run update
+```
+
+**3. By hand, with Docker, or from a version before 1.0.0**:
+[docs/INSTALL.md](docs/INSTALL.md#update).
+
+Your data, keys and settings stay as they are. All versions:
+[CHANGELOG.md](CHANGELOG.md).
 
 ## Security in short
 
@@ -195,17 +219,15 @@ More: [docs/USAGE.md](docs/USAGE.md).
   history and places are readable (the Zeekr account and keys inside stay
   encrypted), so keep that file private.
 - No analytics, no third-party scripts. Map tiles come from OpenStreetMap
-  through the app.
+  through the app. Once a day the server reads the latest release notes from
+  GitHub, without sending anything about you or the car; you can turn that off.
 
 Full details, including what to do if something leaks:
 [SECURITY.md](SECURITY.md).
 
-## Backup, restore, update, uninstall
+## Backup, restore, uninstall
 
 - **Backup and restore**: [docs/BACKUP_RESTORE.md](docs/BACKUP_RESTORE.md).
-- **Update**: `git pull`, then `cd cloudflare && npm install --include=dev && node scripts/setup.mjs`
-  (it only does what is missing and redeploys). See
-  [docs/INSTALL.md](docs/INSTALL.md#update).
 - **Uninstall**: [docs/INSTALL.md](docs/INSTALL.md#uninstall).
 - **Problems**: [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md).
 

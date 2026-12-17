@@ -156,13 +156,40 @@ Tell the person to:
 
 ## Update
 
-```bash
-git pull
-cd cloudflare && npm install --include=dev && node scripts/setup.mjs
-```
+Use the folder ZZZKR was installed from: `cloudflare/wrangler.jsonc` in it names
+the person's Worker. If that file is missing, stop and follow "Downloaded as a
+ZIP, or the folder is gone" in [docs/INSTALL.md](docs/INSTALL.md#update). If
+there is an `.env` in the repository root and no `wrangler.jsonc`, this is the
+Docker version: follow
+[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#upgrades-and-migrations) instead.
 
-The script only adds what is missing and redeploys. Data stays in place;
-database changes are applied automatically when the new version starts.
+1. See what is new (this changes nothing):
+
+   ```bash
+   cd cloudflare
+   npm run update -- --check
+   ```
+
+   `Missing script: "update"` means a version before 1.0.0. Run `git pull` in
+   the repository root, `npm install --include=dev` in `cloudflare`, and go on
+   with step 3.
+2. Tell the person their version, the new one and the main changes in plain
+   words, and point out an update marked IMPORTANT. Suggest **Settings > Data
+   and privacy > Download backup** in the app, because database changes are not
+   undone by going back to an older version. Wait for their go-ahead.
+3. Update:
+
+   ```bash
+   npm run update
+   ```
+
+   It downloads the new version and runs the setup script, so the exit codes in
+   step 4 above apply. If it stops because files were changed, show the person
+   which ones and ask; do not discard their changes yourself.
+4. Ask them to reopen the app and check the version in **Settings > About**.
+
+Data, keys and settings stay in place; database changes are applied when the
+new version starts.
 
 ## Restore a backup or move to a new account
 

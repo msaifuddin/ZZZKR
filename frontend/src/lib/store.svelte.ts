@@ -2,6 +2,7 @@ import { ApiError, get, post, put, setCsrf, setUnauthorisedHandler } from './api
 import { FINISHED, followCommand, isBusy, UNKNOWN, UNKNOWN_MESSAGE } from './commandPoll';
 import { router } from './router.svelte';
 import { deviceZone, sameClock, validZone, zoneCity } from './timezone';
+import { updates } from './updates.svelte';
 import { zone } from './zone.svelte';
 import type { Bootstrap, Command, CommandSpec, Me, StateResponse } from './types';
 
@@ -52,6 +53,7 @@ class AppStore {
       if (document.visibilityState !== 'visible') return;
       this.deviceZone = deviceZone(); // it changes when travelling
       this.refreshState();
+      if (this.me) updates.load(this.me.is_admin);
     });
     setUnauthorisedHandler(() => {
       if (this.me) {
@@ -117,6 +119,7 @@ class AppStore {
       this.applyTheme();
     } catch { /* defaults */ }
     await this.loadVehicles();
+    updates.load(me.is_admin, this.vehicles.length > 0);
     if (router.path === '/login' || router.path === '/setup') router.go('/', true);
   }
 

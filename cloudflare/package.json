@@ -1,11 +1,13 @@
 {
   "name": "zzzkr-cloudflare",
+  "version": "1.0.0-rc.1",
   "private": true,
   "type": "module",
   "scripts": {
     "check": "tsc -p .",
     "test": "vitest run",
     "deploy": "node scripts/deploy.mjs",
+    "update": "node scripts/update.mjs",
     "setup": "node scripts/setup.mjs"
   },
   "dependencies": {

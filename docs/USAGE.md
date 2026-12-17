@@ -257,6 +257,13 @@ stays beside the open section.
 - **Data and privacy**: location history on/off, how long to keep data,
   exports (CSV/JSON), **Download backup**.
 - **My account**: who you are signed in as, **Sign out**.
+- **About**: your version, what changed in it, and **Check for updates**.
+  **Check once a day** can be turned off.
+
+When a new version is out, admins see a notice at the top of the app.
+**See what's new** opens the notes and the update steps; **Later** hides the
+notice until the next version. ZZZKR never installs an update by itself. See
+[Update](INSTALL.md#update).
 
 ## Sharing with your household
 

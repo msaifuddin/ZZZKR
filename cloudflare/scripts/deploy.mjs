@@ -27,6 +27,7 @@ for (const [dir, tool] of [[here, bin(here, "wrangler")], [frontend, bin(fronten
   if (!existsSync(tool)) { console.error(`${tool} is still missing after npm install. Delete ${join(dir, "node_modules")} and try again.`); process.exit(1); }
 }
 // Stop before touching the Worker if the app fails its offline checks.
+run(process.execPath, [join(here, "..", "scripts", "release.mjs"), "check"], here);
 for (const dir of [here, frontend]) {
   run("npm", ["run", "check"], dir);
   run("npm", ["test"], dir);

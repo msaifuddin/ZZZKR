@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
+  import About from '../components/About.svelte';
   import VehiclePaint from '../components/VehiclePaint.svelte';
   import Icon from '../components/Icon.svelte';
   import Toggle from '../components/Toggle.svelte';
@@ -877,8 +878,9 @@
       <button class="btn danger" onclick={() => app.logout()}><Icon name="logout" size={17} />Sign out</button>
 
     {:else if tab === 'about'}
+      <About />
       <section class="card">
-        <h2 class="h3">ZZZKR {app.boot?.version}</h2>
+        <h2 class="h3">About</h2>
         <p class="small muted">A self-hosted app for a Zeekr 7X. Independent project; not made, endorsed or supported by Zeekr or Geely. It talks to the same cloud API the official app uses, through the open-source zeekr_ev_api library.</p>
         <p class="small muted">Mode: <b>{app.boot?.mode}</b>. Times are shown in {zoneCity(zone.name)} time.</p>
       </section>
