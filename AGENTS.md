@@ -158,10 +158,7 @@ Tell the person to:
 
 Use the folder ZZZKR was installed from: `cloudflare/wrangler.jsonc` in it names
 the person's Worker. If that file is missing, stop and follow "Downloaded as a
-ZIP, or the folder is gone" in [docs/INSTALL.md](docs/INSTALL.md#update). If
-there is an `.env` in the repository root and no `wrangler.jsonc`, this is the
-Docker version: follow
-[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#upgrades-and-migrations) instead.
+ZIP, or the folder is gone" in [docs/INSTALL.md](docs/INSTALL.md#update).
 
 1. See what is new (this installs nothing):
 

@@ -207,8 +207,3 @@ account and app keys again in the old app), then
 Worker. If one Wrangler login can reach both accounts, put
 `CLOUDFLARE_ACCOUNT_ID=THAT_ACCOUNT_ID` (ids from `npx wrangler whoami`) in
 front of each command so it acts on the right account.
-
-## Moving from the Docker version
-
-The Python server's data can be moved into a new Worker with
-`tools/import_from_python.py`; see [cloudflare/README.md](../cloudflare/README.md#import-from-the-python-server).

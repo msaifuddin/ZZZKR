@@ -66,8 +66,8 @@ runs at a time.
 - For the update check the server also downloads one public file, the latest
   release notes, from GitHub: at most once a day when someone opens the app, or
   when you press **Check for updates**. The request names ZZZKR and contains nothing
-  about you, the car or your version. GitHub sees the address it comes from:
-  Cloudflare's, or your own server's with Docker.
+  about you, the car or your version. GitHub sees the address it comes from,
+  which is Cloudflare's.
   Turn it off in **Settings > About**. The app only shows the notes as text and
   never installs anything.
 - No analytics, no tracking, no third-party scripts. The page sends strict

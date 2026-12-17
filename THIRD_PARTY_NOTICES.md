@@ -68,13 +68,13 @@ SOFTWARE.
 
 ### zeekr_ev_api
 
-The Cloudflare version (`cloudflare/src/zeekr.ts`) is a TypeScript port of the
+The Worker (`cloudflare/src/zeekr.ts`) is a TypeScript port of the
 request signing (HMAC and app signature), VIN and password encryption, sign-in
 sequence and endpoint calls of zeekr_ev_api 0.1.15
-(https://github.com/Fryyyyy/zeekr_ev_api). The Python server uses the library
+(https://github.com/Fryyyyy/zeekr_ev_api). The Python code in `backend/` uses the library
 unmodified, except that it sets two sign-in header values (`device-name` and
 `user-agent`) at runtime to the ones from zeekr_ev_api pull request #49, which
-Zeekr accepts since December 2026. The Cloudflare version uses the same values.
+Zeekr accepts since December 2026. The Worker uses the same values.
 
 ```
 MIT License

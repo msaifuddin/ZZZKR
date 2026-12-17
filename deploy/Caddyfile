@@ -1,4 +1,0 @@
-{$ZZZKR_DOMAIN} {
-	encode zstd gzip
-	reverse_proxy zzzkr:8080
-}

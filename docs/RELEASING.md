@@ -4,7 +4,7 @@ For maintainers. To update your own ZZZKR, see
 [INSTALL.md](INSTALL.md#update).
 
 `frontend/src/releases.json` is the only place to write a version and its
-notes. The app's **Settings > About**, both servers, `CHANGELOG.md`, the
+notes. The app's **Settings > About**, the Worker, the demo, `CHANGELOG.md`, the
 package files and the GitHub release all come from it.
 
 `main` on GitHub is what people get when they update, so keep it equal to the

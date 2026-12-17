@@ -58,16 +58,9 @@
       {@render notes(r)}
     {/each}
     <h3 class="ver">How to update</h3>
-    {#if app.boot?.access}
-      <p class="small">On the computer ZZZKR was installed from, in its <code>zzzkr</code> folder:</p>
-      <pre class="cmd">cd cloudflare{'\n'}npm run update</pre>
-      <p class="small">Or open that folder in an AI coding agent and say: <i>Update ZZZKR by following AGENTS.md.</i></p>
-    {:else}
-      <p class="small">Download a backup first (<b>Data and privacy</b>). Then, on the server, in the <code>zzzkr</code> folder:</p>
-      <pre class="cmd">git pull{'\n'}docker compose up -d --build</pre>
-      <p class="small">If you use the included Caddy for HTTPS, the second line is:</p>
-      <pre class="cmd">docker compose --profile https up -d --build</pre>
-    {/if}
+    <p class="small">On the computer ZZZKR was installed from, in its <code>zzzkr</code> folder:</p>
+    <pre class="cmd">cd cloudflare{'\n'}npm run update</pre>
+    <p class="small">Or open that folder in an AI coding agent and say: <i>Update ZZZKR by following AGENTS.md.</i></p>
     <p class="small muted">Your data, accounts and settings stay as they are. <a href="{GITHUB}/releases/tag/v{st.latest}" target="_blank" rel="noopener">Release on GitHub</a></p>
   </section>
 {/if}

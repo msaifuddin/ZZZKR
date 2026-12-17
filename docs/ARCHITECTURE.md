@@ -1,28 +1,8 @@
 # Architecture
 
-```
-Browser / installed PWA (Svelte 5, TypeScript)
-   |  HTTPS, session cookie + CSRF header
-   v
-FastAPI app  ------------------------------------------------------------
-   |  api/          routes: auth, vehicle, commands, history, settings
-   |  service.py    poller, state cache, command executor + verification
-   |  normalize.py  raw cloud payload -> normalised state (None = not reported)
-   |  events.py     state diffs -> activity events (geofence, locks, charging)
-   |  analytics.py  charge sessions, costs, trips, trends, retention
-   |  notify.py     alert rules, quiet hours, dedupe; Web Push / webhook
-   |  db.py         SQLite + forward-only migrations
-   |  crypto.py     Fernet encryption of secrets at rest
-   v
-adapters/ (one interface: VehicleAdapter)
-   |-- zeekr_cloud.py  zeekr_ev_api (SEA gateway, AU account)
-   '-- demo.py         simulated 7X, same raw payload shapes, own DB file
-```
-
-## Cloudflare version
-
-`cloudflare/` is the same backend ported to TypeScript for Cloudflare's free
-plan; the frontend is shared. Differences from the diagram above:
+ZZZKR is one Cloudflare Worker with a Durable Object (`cloudflare/`) that serves
+the web app (`frontend/`). It was first written in Python; that code
+(`backend/`) is kept for the [demo and the reference tests](#the-python-code).
 
 ```
 Browser -> Cloudflare Access -> Worker (checks the Access JWT, static files, map tiles)
@@ -45,10 +25,36 @@ Browser -> Cloudflare Access -> Worker (checks the Access JWT, static files, map
   (history readable, secrets still encrypted with `DATA_KEY`).
 - A parity test replays the Python test suite's calls to the ported functions.
 
+## The Python code
+
+`backend/` runs the demo with a simulated car, and its tests are the reference
+the Worker is compared with. The Worker's files have the same names
+(`service.py` is `service.ts`, and so on), and the rest of this page applies to
+both unless it says otherwise.
+
+```
+Browser / installed PWA (Svelte 5, TypeScript)
+   |  HTTPS, session cookie + CSRF header
+   v
+FastAPI app  ------------------------------------------------------------
+   |  api/          routes: auth, vehicle, commands, history, settings
+   |  service.py    poller, state cache, command executor + verification
+   |  normalize.py  raw cloud payload -> normalised state (None = not reported)
+   |  events.py     state diffs -> activity events (geofence, locks, charging)
+   |  analytics.py  charge sessions, costs, trips, trends, retention
+   |  notify.py     alert rules, quiet hours, dedupe; Web Push / webhook
+   |  db.py         SQLite + forward-only migrations
+   |  crypto.py     Fernet encryption of secrets at rest
+   v
+adapters/ (one interface: VehicleAdapter)
+   |-- zeekr_cloud.py  zeekr_ev_api (SEA gateway, AU account)
+   '-- demo.py         simulated 7X, same raw payload shapes, own DB file
+```
+
 ## Versions and updates
 
-`frontend/src/releases.json` lists every version with its notes; both servers
-and the web app take their version from it. `updates.ts` / `updates.py` compare
+`frontend/src/releases.json` lists every version with its notes; the Worker, the
+demo and the web app take their version from it. `updates.ts` / `updates.py` compare
 it with the `release.json` attached to the latest GitHub release and only
 report the difference. Making a release: [RELEASING.md](RELEASING.md).
 
@@ -126,13 +132,10 @@ driving and parking transitions as sampled trips.
 
 ## Security
 
-- Local users with scrypt hashes; roles admin / operator / viewer; optional
-  per-user location hiding.
-- Server-side sessions (random token, hashed in DB), absolute and idle expiry,
-  revocation on password change, `HttpOnly; SameSite=Strict` cookie, `Secure`
-  when `COOKIE_SECURE=true`.
-- CSRF token required on every signed-in request that changes something (first-run setup and sign-in create the session, so they have none yet).
-- Rate limits: sign-in per IP and per email, commands per user, refresh per user.
+The Worker's sign-in is described [above](#architecture); see also
+[SECURITY.md](../SECURITY.md).
+
+- Rate limits: commands per user, refresh per user.
 - Sensitive commands require an explicit `confirm` flag server-side.
 - Strict CSP, no third-party scripts, map tiles proxied by the server.
 - Logs pass through a redaction filter (tokens, passwords, VINs, coordinates);
@@ -140,6 +143,16 @@ driving and parking transitions as sampled trips.
   includes auth headers.
 - Exports leave out coordinates unless asked; diagnostics show field names
   and types only.
+
+The demo has its own sign-in instead of Cloudflare Access:
+
+- Local users with scrypt hashes; roles admin / operator / viewer; optional
+  per-user location hiding.
+- Server-side sessions (random token, hashed in DB), absolute and idle expiry,
+  revocation on password change, `HttpOnly; SameSite=Strict` cookie, `Secure`
+  when `COOKIE_SECURE=true`.
+- CSRF token required on every signed-in request that changes something (first-run setup and sign-in create the session, so they have none yet).
+- Sign-in is rate limited per IP and per email.
 
 ## Parking and notification state
 

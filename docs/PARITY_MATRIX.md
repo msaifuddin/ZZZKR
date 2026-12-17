@@ -182,9 +182,9 @@ The app records each confirmed command per car, so the status becomes
 | Home-screen widgets | iOS widgets | - | Not built (a PWA can not provide native widgets; needs the later Android wrapper) |
 | Watch, CarPlay, Siri | Yes | - | Not built |
 | Android Auto | No | - | Not available (category restrictions) |
-| Multi-user with roles | Share car to accounts | Admin / operator / viewer, location permission per user, own two-step sign-in. Household members need no Zeekr account: the one cloud account in Settings bridges everyone | Built, tested |
+| Several people | Share car to accounts | Everyone in your Cloudflare Access policy can open the app, with full control. The command history shows who sent what. They need no Zeekr account | Built, tested |
 | Version, release notes, update check | Not assessed | Settings > About, with a notice for admins when a new version is out. Never installs by itself | Built, tested | Reads the notes of the latest GitHub release |
-| Two-step sign-in | Not stated | Authenticator-app codes (TOTP) + one-time recovery codes; admin reset; server-side reset command | Built, tested |
+| Two-step sign-in | Not stated | Depends on the sign-in method you choose in Cloudflare Access | Part of Cloudflare Access |
 | Self-hosted without subscription | Self-host still needs a licence | Yes | Built |
 
 ## In-car features

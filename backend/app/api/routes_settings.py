@@ -601,8 +601,7 @@ def health(c: Ctx = Depends(ctx)):
     conn = c.service.connection()
     body = {"ok": db_ok, "mode": c.settings.mode, "poller_running": conn["poller_running"],
             "last_poll_ok_at": conn["last_poll_ok_at"]}
-    # 503 when the database is unreadable, so Docker's healthcheck (and Caddy's
-    # depends_on: service_healthy) see a broken app as unhealthy.
+    # 503 when the database is unreadable, so a health check sees a broken app as unhealthy.
     return body if db_ok else JSONResponse(body, status_code=503)
 
 

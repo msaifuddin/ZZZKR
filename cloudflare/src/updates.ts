@@ -1,6 +1,6 @@
 // Update check: reads the notes attached to the latest published GitHub release.
 // It only tells people about a new version; installing it is always their own step.
-// The Docker version has the same logic in backend/app/updates.py.
+// The demo has the same logic in backend/app/updates.py.
 
 import RELEASES from "../../frontend/src/releases.json";
 import type { Database } from "./db";

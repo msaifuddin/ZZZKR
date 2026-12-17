@@ -32,8 +32,7 @@
 <div class="wrap">
   <form class="panel card pad-l" onsubmit={submit}>
     <div class="brand"><Logo size={38} /><span>First-time setup</span></div>
-    <p class="muted small">Create the admin account for this server. The setup token is printed in the server log when it starts
-      (<code>docker compose logs zzzkr</code>).</p>
+    <p class="muted small">Create the admin account for this server. The setup token is printed in the server log when it starts.</p>
     <div class="field"><label for="tk">Setup token</label><input id="tk" class="input" bind:value={token} autocomplete="off" required /></div>
     <div class="field"><label for="nm">Your name</label><input id="nm" class="input" bind:value={name} /></div>
     {#if !app.boot && app.loadError}

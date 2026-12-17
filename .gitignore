@@ -16,7 +16,6 @@ data-live/
 *.zip
 *.working.json
 backups/
-caddy/
 *.tar.gz
 
 # Reverse-engineering notes on the owner's own Zeekr app (interoperability); not for publication

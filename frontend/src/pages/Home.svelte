@@ -93,7 +93,7 @@
     <Logo size={60} />
     <h1 class="h2">No car connected yet</h1>
     {#if app.me?.is_admin}
-      <p class="muted">Connect the Zeekr account your car is shared with. The steps are in docs/SETUP_LIVE.md.</p>
+      <p class="muted">Connect the Zeekr account your car is shared with. The steps are in docs/INSTALL.md.</p>
       <a class="btn primary" href="/settings?tab=cloud" use:link>Set up the cloud account</a>
     {:else}
       <p class="muted">An admin needs to connect the Zeekr cloud account first.</p>

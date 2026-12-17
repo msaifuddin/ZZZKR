@@ -131,8 +131,8 @@ estimate.
 The car's last reported position, **Directions in Google Maps**, an optional
 movement trail, and your saved **places**. Places are used for arrival and
 departure alerts, Auto Sentry's safe places and home charging costs. (The
-**private** option on a place only matters in the Docker version, which has
-separate users; on Cloudflare everyone signed in is the owner.)
+**private** option on a place changes nothing: everyone who can sign in sees
+all places.)
 
 ## Health
 

@@ -2,10 +2,6 @@
 
     python -m app.manage reset-2fa you@example.com
 
-Docker:
-
-    docker compose exec zzzkr python -m app.manage reset-2fa you@example.com
-
 reset-2fa turns off two-step sign-in for one account and signs it out
 everywhere. It is the way back in for an admin who has lost both the phone
 and the recovery codes; anyone with shell access to the server can already

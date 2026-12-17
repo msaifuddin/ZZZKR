@@ -1,8 +1,9 @@
 # ZZZKR on Cloudflare (free plan)
 
-The ZZZKR backend ported to one Cloudflare Worker and one SQLite Durable
-Object. The Svelte frontend in `../frontend` is served unchanged as static
-assets. No server, no open ports, nothing to patch.
+The ZZZKR backend: one Cloudflare Worker and one SQLite Durable Object, ported
+from the Python code in `../backend` (now the demo and the reference tests).
+The Svelte frontend in `../frontend` is served as static assets. No server, no
+open ports, nothing to patch.
 
 ```
 Phone / browser -> Cloudflare Access (sign-in) -> Worker -> Durable Object "car"
@@ -25,7 +26,7 @@ Phone / browser -> Cloudflare Access (sign-in) -> Worker -> Durable Object "car"
 | `src/crypto.ts` | `crypto.py` | AES-256-GCM, key from the `DATA_KEY` secret. |
 | `src/webpush.ts` | pywebpush | VAPID + aes128gcm with Web Crypto only. |
 
-## Differences from the Python server
+## Differences from the Python code
 
 - **Sign-in:** Cloudflare Access is the only sign-in. ZZZKR has no login page,
   passwords, two-step codes, sessions or users list of its own: whoever gets
@@ -34,8 +35,8 @@ Phone / browser -> Cloudflare Access (sign-in) -> Worker -> Durable Object "car"
   label in the command history. Who may get in, how they sign in and how long
   a sign-in lasts are set in Cloudflare Zero Trust. Requests that change
   something must come from the ZZZKR page itself (`Sec-Fetch-Site`/`Origin`),
-  which replaces the CSRF token. The Docker version keeps its own login (the
-  frontend shows it only when `/api/bootstrap` lacks `access: true`).
+  which replaces the CSRF token. The demo keeps its own login (the frontend
+  shows it only when `/api/bootstrap` lacks `access: true`).
 - **New deployment:** empty database; the first person through Access becomes
   the owner. Until `ACCESS_TEAM_DOMAIN`/`ACCESS_AUD` are set, every API request
   except `/api/health` is refused, apart from local testing with `DEV_TOKEN`
@@ -102,67 +103,6 @@ RECORD_OUT=../cloudflare/test/fixtures/python-calls.private.json \
 
 The recorder is `test/record_plugin.py`; the parity test compares every
 recorded result with the TypeScript port.
-
-## Import from the Python server
-
-Moves a Docker install's history, settings, places and Zeekr account into a
-new Worker. Do it before Cloudflare Access is turned on for that Worker (the
-tool can not sign in through Access). Stop the Docker server first and work
-on a copy of its `data/` folder. The Cloudflare version has one owner
-(whoever signs in through Access); other Docker users stay only as names in
-the command history. Phone alerts must be turned on again on each device.
-
-1. From the `cloudflare` folder, create the Worker with
-   `node scripts/setup.mjs` (add `--no-backups` if the account does not use
-   R2). It stops at the Access step; leave Access off for now.
-2. Still in the `cloudflare` folder, make a one-time token in your keys
-   folder (readable only by you) and set it, without showing it:
-
-   ```bash
-   export WRANGLER_LOG_SANITIZE=true
-   KD=~/zzzkr-keys/NAME
-   (umask 077 && node -e "
-     const fs = require('fs'), d = process.argv[1], t = require('crypto').randomBytes(32).toString('hex');
-     const k = JSON.parse(fs.readFileSync(d + '/cloudflare-keys.private.json', 'utf8'));
-     fs.writeFileSync(d + '/import-keys.private.json', JSON.stringify({ ...k, IMPORT_TOKEN: t }), { mode: 0o600, flag: 'wx' });
-     fs.writeFileSync(d + '/import-header.private', 'Authorization: Bearer ' + t, { mode: 0o600, flag: 'wx' });" "$KD")
-   node -e "process.stdout.write(require(process.argv[1]).IMPORT_TOKEN)" "$KD/import-keys.private.json" | npx wrangler secret put IMPORT_TOKEN --name NAME
-   ```
-
-3. Go to the repository folder (`cd ..`) and import. You need Python with the
-   `cryptography` package (see docs/BACKUP_RESTORE.md). The old key is
-   `APP_SECRET_KEY` from the Docker `.env` (export it in this shell), or, if
-   that was never set, the key file next to the database:
-
-   ```bash
-   python3 -I cloudflare/tools/import_from_python.py \
-     --db data/zzzkr.sqlite3 --old-key-env APP_SECRET_KEY \
-     --keys ~/zzzkr-keys/NAME/import-keys.private.json --url https://NAME.YOURSUBDOMAIN.workers.dev
-   # or, instead of --old-key-env:  --old-key-file data/.secret_key
-   ```
-
-   An install from before the ZZZKR rename keeps its database as
-   `data/companion.sqlite3`: pass that to `--db` instead (the app only uses
-   `companion.sqlite3` when there is no `zzzkr.sqlite3`).
-
-   It re-encrypts every secret from the old key to `DATA_KEY` and uploads
-   the tables through `/internal/import`, which only exists while
-   `IMPORT_TOKEN` is set.
-   It checks the old key against every stored secret before uploading
-   anything, so a wrong key stops it with nothing changed. If it stops during
-   the upload itself, the Worker holds part of the data and refuses a second
-   try: remove the token (step 5), delete the Worker
-   (`npx wrangler delete --name NAME`), and start again at step 1.
-4. Reload (the header comes from the file, so the token is not on the command
-   line):
-   `curl -X POST -H @$HOME/zzzkr-keys/NAME/import-header.private https://NAME.YOURSUBDOMAIN.workers.dev/internal/reload`.
-   The reload restarts the Worker's storage, which ends that request, so an
-   error answer or a dropped connection here is normal; carry on.
-5. Back in the `cloudflare` folder: remove the token
-   (`npx wrangler secret delete IMPORT_TOKEN --name NAME`), delete
-   `import-keys.private.json` and `import-header.private` from the keys
-   folder, run `npm run deploy` once, then set up Access
-   (`node scripts/setup.mjs --access-team ... --access-aud ...`).
 
 ## Restore a backup
 

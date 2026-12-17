@@ -306,10 +306,6 @@ account; nothing was deployed. If `git pull` says `package-lock.json` would be o
 5. In `zzzkr-new/cloudflare`: `npm install --include=dev`, then
    `npm run update`. It stops if it can not find your Worker.
 
-### Docker
-
-See [DEPLOYMENT.md](DEPLOYMENT.md#upgrades-and-migrations).
-
 ## Uninstall
 
 Download a backup first if you may want the data later (**Settings > Data and

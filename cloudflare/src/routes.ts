@@ -111,7 +111,7 @@ export class App {
       this.db.insert("users", { email: c.identity, name: "", password_hash: "access", role: "admin", created_at: now() });
       row = this.db.one("SELECT * FROM users ORDER BY id LIMIT 1")!;
     } else if (row.email !== c.identity || row.name !== "" || row.role !== "admin" || row.disabled || !row.can_view_location) {
-      // An imported Docker install can have another user with this email: rename that old record
+      // An imported database can have another user with this email: rename that old record
       // (its history keeps its id), so the email stays unique.
       const clash = this.db.one("SELECT id FROM users WHERE email = ? AND id != ?", c.identity, row.id);
       if (clash) {

@@ -36,7 +36,7 @@ for (const dir of [here, frontend]) {
 const backend = join(here, "..", "backend");
 const python = join(backend, ".venv", shell ? "Scripts/python.exe" : "bin/python");
 if (existsSync(python)) run(python, ["-m", "pytest", "-q"], backend);
-else console.log("Docker tests skipped (no backend/.venv). Worker and web checks passed.");
+else console.log("Python tests skipped (no backend/.venv). Worker and web checks passed.");
 run("npm", ["run", "build"], frontend);
 copyFileSync(join(here, "_headers"), join(frontend, "dist", "_headers"));
 run("npx", ["wrangler", "deploy"], here);

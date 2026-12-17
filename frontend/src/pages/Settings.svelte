@@ -508,7 +508,7 @@
       </section>
       <section class="card">
         <h2 class="h3">Install on your phone</h2>
-        <p class="small muted">In Chrome on Android, open the menu and choose <b>Install app</b> (or <b>Add to Home screen</b>). It then opens full screen like a native app. Installing needs HTTPS; see the deployment guide.</p>
+        <p class="small muted">In Chrome on Android, open the menu and choose <b>Install app</b> (or <b>Add to Home screen</b>). It then opens full screen like a native app. Installing needs HTTPS.</p>
       </section>
 
     {:else if tab === 'notifications'}
@@ -713,7 +713,7 @@
         </section>
         <section class="card">
           <h2 class="h3">App keys</h2>
-          <p class="hint">The Zeekr cloud requires six keys from the official Android app. Extract them from your own copy (see docs/SETUP_LIVE.md) and paste the JSON here. They are stored encrypted and never shown again.</p>
+          <p class="hint">The Zeekr cloud requires six keys from the official Android app. Extract them from your own copy (see docs/APP_KEYS.md) and paste the JSON here. They are stored encrypted and never shown again.</p>
           {#if cloud}<div class="chips">{#each SUPPORTED as k}<span class="pill {cloud.app_secrets?.[k] ? 'good' : ''}">{cloud.app_secrets?.[k] ? 'Set' : 'Missing'}: {k}</span>{/each}</div>{/if}
           <textarea class="input" style="margin-top:10px" placeholder={'{"hmac_access_key": "...", ...}'} bind:value={cSecrets} spellcheck="false"></textarea>
           <button class="btn sm primary" style="margin-top:10px" disabled={!cSecrets.trim()} onclick={saveSecrets}>Save keys</button>
@@ -780,7 +780,7 @@
         {#if access}
           <p class="hint">A JSON copy of all data (history, settings, encrypted secrets). Secrets can only be decrypted with this Worker's DATA_KEY. If R2 backups were set up (the default; not with <code>--no-backups</code>), an encrypted backup is also written to R2 once a day. Restore either kind with <code>cloudflare/tools/restore_backup.py</code> (see docs/BACKUP_RESTORE.md).</p>
         {:else}
-          <p class="hint">A consistent copy of the whole database (history, settings, users, encrypted secrets). Secrets can only be decrypted with the same APP_SECRET_KEY. Restore by stopping the app and replacing the database file (see docs/DEPLOYMENT.md).</p>
+          <p class="hint">A consistent copy of the whole database (history, settings, users, encrypted secrets). Secrets can only be decrypted with the same APP_SECRET_KEY. Restore by stopping the app and replacing the database file.</p>
         {/if}
         <div class="chips">
           <a class="btn sm primary" href="/api/admin/backup"><Icon name="download" size={15} />Download backup</a>

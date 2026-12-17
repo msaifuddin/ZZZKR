@@ -201,7 +201,7 @@ cd cloudflare
 npm run update
 ```
 
-**3. By hand, with Docker, or from a version before 1.0.0**:
+**3. By hand, or from a version before 1.0.0**:
 [docs/INSTALL.md](docs/INSTALL.md#update).
 
 Your data, keys and settings stay as they are. All versions:
@@ -262,14 +262,19 @@ Full details, including what to do if something leaks:
 - It is unknown whether status reads wake the car. Auto Sentry checks more
   often after parking or unlocking. See [timing and garage protection](docs/USAGE.md#auto-sentry-at-home-and-away).
 
-## Other ways to run it
+## Demo with a simulated car
 
-The same app also runs as a Python server in Docker on your own hardware, with
-its own logins and household roles: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)
-and [docs/SETUP_LIVE.md](docs/SETUP_LIVE.md). It also has a demo mode with a
-simulated car.
-It is covered by automated tests; the version in daily use is the Cloudflare
-one.
+For trying the app or working on it, on your own computer (macOS or Linux,
+with Python 3.12 and Node.js). It does not connect to Zeekr. From the
+repository folder:
+
+```bash
+(cd backend && python3.12 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt)
+(cd frontend && npm install --include=dev)
+scripts/dev.sh      # then open http://localhost:5173
+```
+
+Press **Open the demo**. Ctrl+C in the terminal stops it.
 
 ## How it works
 
@@ -282,10 +287,10 @@ against it. Technical notes: [cloudflare/README.md](cloudflare/README.md) and
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ```
-backend/     Python server (Docker version) and its tests
-frontend/    the web app (Svelte 5 + TypeScript PWA), shared by both versions
-cloudflare/  the Cloudflare Worker version, setup and restore tools
-scripts/     app-key extraction and Docker helpers
+cloudflare/  the Worker, its tests, and the setup, update and restore tools
+frontend/    the web app (Svelte 5 + TypeScript PWA)
+backend/     Python code for the demo, and reference tests for the Worker
+scripts/     app-key extraction, the demo and releasing
 docs/        install, usage, backup, troubleshooting, parity matrix, checklist
 ```
 
@@ -306,7 +311,7 @@ From the repository folder:
 The Cloudflare tests check request signing against `zeekr_ev_api` byte for
 byte, Web Push encryption and local time across daylight saving in several
 time zones, and replay the calls the Python tests make to confirm both
-versions give the same results (that part runs once you have recorded those calls; see
+give the same results (that part runs once you have recorded those calls; see
 [cloudflare/README.md](cloudflare/README.md)).
 No test talks to the real Zeekr cloud.
 
