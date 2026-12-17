@@ -26,11 +26,11 @@ class Updates {
     return this.seen !== APP_VERSION ? 'new' : null;
   });
 
-  /** On opening the app and when coming back to it. The server asks GitHub at most once a day. */
+  /** While the app is open, so a page left open notices an update. This asks our own server; that asks GitHub at most once a day. */
   async load(admin: boolean, existing = true) {
     this.admin = admin;
     if (!this.seen && !existing) this.markSeen(); // a new install has nothing to catch up on
-    if (Date.now() - this.readAt < 3600_000) return;
+    if (Date.now() - this.readAt < 300_000) return;
     this.readAt = Date.now();
     try { this.status = await get<UpdateStatus>('/api/updates'); } catch { this.readAt = 0; }
   }

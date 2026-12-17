@@ -36,6 +36,10 @@ describe("checking", () => {
     expect(s.releases.map((r: any) => r.version)).toEqual(["1.2.0", "1.1.0"]);
     expect((fetch as any).mock.calls[0][0]).toBe(RELEASE_URL);
   });
+  it("still calls it important when the important one is far behind", async () => {
+    answer([...Array.from({ length: 40 }, (_, i) => rel(`1.${i + 2}.0`)), rel("1.1.0", { important: true })]);
+    expect(await new Updates(db(), "1.0.0").check()).toMatchObject({ latest: "1.41.0", important: true });
+  });
   it("stops offering a version once it is installed", async () => {
     answer([rel("1.2.0")]);
     const d = db();
@@ -74,13 +78,16 @@ describe("checking", () => {
   });
   it.each([["not json", 200], [[], 200], ["", 500], ["x".repeat(300 * 1024), 200]])("keeps the last good answer when GitHub's is unusable", async (body, status) => {
     answer(body, status as number);
-    const s = await new Updates(db({ releases: [rel("1.1.0")], checked_at: 5 }), "1.0.0").check();
+    const u = new Updates(db({ releases: [rel("1.1.0")], checked_at: 5 }), "1.0.0");
+    const s = await u.check();
     expect(s).toMatchObject({ latest: "1.1.0", checked_at: 5 });
     expect(s.error).toMatch(/Could not read/);
+    await u.check(); // a failure does not make it ask more than once a day
+    expect(calls()).toBe(1);
   });
   it("says when nothing is published yet, and survives no connection", async () => {
     answer("", 404);
-    expect((await new Updates(db(), "1.0.0").check()).error).toMatch(/No release has been published/);
+    expect((await new Updates(db(), "1.0.0").check()).error).toMatch(/No published release/);
     vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("offline"); }));
     expect((await new Updates(db(), "1.0.0").check()).error).toMatch(/Could not read/);
   });

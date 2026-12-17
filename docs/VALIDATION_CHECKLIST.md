@@ -43,8 +43,8 @@ Send each one, watch the three-stage tracker, and check the car.
 | B2 | Lock (car unlocked first) | "Done - the car confirms it" | Mirrors fold / lock chirp | Passed 29/11/2026 (verified) |
 | B3 | Climate on 22°, 5 min | Confirmed | Fan running, cabin temperature moves | Passed 29/11/2026 (verified) |
 | B4 | Climate stop | Confirmed | Fan stops | Passed 29/11/2026 |
-| B5 | Heated steering wheel on/off | Confirmed | Wheel warms | |
-| B6 | Sunshade (single toggle) | Confirmed | Shade moves | |
+| B5 | Heated steering wheel on/off | Confirmed | Wheel warms | Passed 30/11/2026 |
+| B6 | Sunshade (single toggle) | Confirmed | Shade moves | Passed 30/11/2026 |
 | B7 | Charge limit to a different value | Confirmed | Car's charge settings show the new limit | |
 | B8 | Charging schedule save, then turn off | Confirmed each time | Car's schedule screen | |
 | B9 | Departure climate 30 minutes ahead, then cancel | Confirmed | Car's timer screen | |
@@ -78,8 +78,8 @@ Sentry turned on:
 
 | # | Check | Expected | Result |
 |---|---|---|---|
-| E1 | Park and lock somewhere at least 300 m from home, wait 3-5 minutes | Activity: "Auto Sentry: arming", then "Sentry on: confirmed"; alert received | 29/11/2026: did NOT arm away — a manual-override pause had wrongly persisted across the drive. Fixed (override now clears on drive; self-change window widened). RE-TEST needed |
-| E2 | Check the car | Sentry is on (car screen or official app) | |
+| E1 | Park and lock somewhere at least 300 m from home, wait 3-5 minutes | Activity: "Auto Sentry: arming", then "Sentry on: confirmed"; alert received | 29/11/2026: did NOT arm away — a manual-override pause had wrongly persisted across the drive. Fixed (override now clears on drive; self-change window widened). Re-tested since: passed (confirmed by the owner, 18/12/2026) |
+| E2 | Check the car | Sentry is on (car screen or official app) | Passed (confirmed by the owner, 18/12/2026) |
 | E3 | Drive home, park | "Auto Sentry: disarming", sentry off | |
 | E4 | Switch sentry on in the car while at home | Auto Sentry shows "paused after a manual change"; it does not switch it back. Driving to a new stop ends that pause | |
 | E5 | If E1 fails | Activity: "Auto Sentry could not change sentry"; once the command was recorded (rejected, error or not confirmed), also the "Remote command failed or not confirmed" alert (if enabled); retries back off; note the message | |
@@ -92,7 +92,7 @@ Sentry turned on:
 
 | # | Check | Expected | Result |
 |---|---|---|---|
-| F1 | Add a schedule for today, ready 20 minutes from now, start 10 min before | At the start time Activity shows "Air conditioning prestart sent", then "Air conditioning prestart running" once the car confirms; cabin fan runs | |
+| F1 | Add a schedule for today, ready 20 minutes from now, start 10 min before | At the start time Activity shows "Air conditioning prestart sent", then "Air conditioning prestart running" once the car confirms; cabin fan runs | Passed (confirmed by the owner, 18/12/2026) |
 | F2 | Set "Skip next" on it and repeat for tomorrow's time | Activity: "Air conditioning prestart skipped"; nothing sent | |
 | F3 | Stop the server from before a start time until more than 10 minutes after it, then start it | "Air conditioning prestart missed" alert; nothing sent late (after a restart within 10 minutes of the start it may still send, if its checks pass) | |
 
@@ -100,7 +100,7 @@ Sentry turned on:
 
 | # | Check | Result |
 |---|---|---|
-| G1 | Settings > Alerts > Turn on (this device), then Send test | |
+| G1 | Settings > Alerts > Turn on (this device), then Send test | Passed (confirmed by the owner, 18/12/2026) |
 | G2 | Webhook test, if used | |
 | G3 | Leave the car unlocked for longer than the "left unlocked" threshold | |
 | G4 | Drive away from home | "Car started driving" (or "Car position changed" if no poll caught the start) and "Left Home" (if enabled) |

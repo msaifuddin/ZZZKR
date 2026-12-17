@@ -50,7 +50,7 @@ function fail(m, code = 1) {
 
 // ---------------------------------------------------------------- arguments (validated: they reach a shell on Windows)
 const argv = process.argv.slice(2);
-const known = ["check", "no-backups", "help", "name", "domain", "access-team", "access-aud", "keys-dir"];
+const known = ["check", "no-backups", "help", "name", "domain", "access-team", "access-aud", "keys-dir", "update"]; // --update: used by update.mjs
 for (const a of argv) if (a.startsWith("--") && !known.includes(a.slice(2))) fail(`Unknown option ${a}. Run with --help.`);
 const flag = (n) => argv.includes(`--${n}`);
 function opt(n) {
@@ -219,6 +219,9 @@ process.on("exit", releaseLock);
 // ---------------------------------------------------------------- 3. wrangler.jsonc
 say("Worker settings (wrangler.jsonc)");
 const remoteAtStart = secretNames();
+if (flag("update") && !(cfgExisted && remoteAtStart.exists)) {
+  fail(`There is no Worker "${name}" in this Cloudflare account, so there is nothing to update, and nothing was deployed. Check that you are signed in to the right account (npx wrangler whoami). To make a new install, run: node scripts/setup.mjs`);
+}
 if (cfgExisted) {
   const cfg = parseJsonc(readFileSync(cfgFile, "utf8"));
   if (opt("name") && cfg.name !== opt("name")) fail(`wrangler.jsonc is for Worker "${cfg.name}", not "${opt("name")}". Move wrangler.jsonc aside first (it only holds the name, bucket and domain).`);

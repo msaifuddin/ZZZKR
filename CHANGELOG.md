@@ -2,11 +2,11 @@
 
 Written by `scripts/release.mjs` from `frontend/src/releases.json`. How to update: [README](README.md#update).
 
-## 1.0.0-rc.1 (2026-12-18)
+## 1.0.0-rc.2 (2026-12-18)
 
 **Important update.**
 
-First stable version. If you installed before 9 December 2026, update: older versions can no longer sign in to Zeekr.
+First stable version, used daily on an Australian 7X with a shared account. If you installed before 9 December 2026, update: older versions can no longer sign in to Zeekr.
 
 - Sign-in: fixed Zeekr refusing new sign-ins (error 1001) since December 2026.
 - Home: a 7X in your own colour that you can turn, with Sentry, open doors and windows, and tyre warnings.

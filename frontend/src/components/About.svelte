@@ -44,9 +44,9 @@
       {#if st.checked_at}<span class="faint">Checked {fmtDateTime(st.checked_at)}</span>{/if}
       {#if st.latest && st.error}<span class="faint">Last try: {st.error}</span>{/if}
     </p>
-    <div class="line"><div><div>Check once a day</div>
-        <div class="hint">The server reads the latest release notes from GitHub when someone opens the app. Nothing about you or the car is sent. Updates are never installed by themselves.</div></div>
-      <Toggle checked={st.enabled} onchange={setEnabled} label="Check for updates once a day" /></div>
+    {#if st.auto}<div class="line"><div><div>Check once a day</div>
+        <div class="hint">The server downloads the latest release notes from GitHub when someone opens the app. Nothing about you or the car is sent; GitHub sees the server's address. Updates are never installed by themselves.</div></div>
+      <Toggle checked={st.enabled} onchange={setEnabled} label="Check for updates once a day" /></div>{/if}
   {/if}
 </section>
 
@@ -65,6 +65,8 @@
     {:else}
       <p class="small">Download a backup first (<b>Data and privacy</b>). Then, on the server, in the <code>zzzkr</code> folder:</p>
       <pre class="cmd">git pull{'\n'}docker compose up -d --build</pre>
+      <p class="small">If you use the included Caddy for HTTPS, the second line is:</p>
+      <pre class="cmd">docker compose --profile https up -d --build</pre>
     {/if}
     <p class="small muted">Your data, accounts and settings stay as they are. <a href="{GITHUB}/releases/tag/v{st.latest}" target="_blank" rel="noopener">Release on GitHub</a></p>
   </section>

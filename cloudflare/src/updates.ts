@@ -10,7 +10,6 @@ export const VERSION: string = RELEASES[0].version;
 // An asset of the latest published release (never a draft or pre-release), so no API key or rate limit is involved.
 export const URL = "https://github.com/msaifuddin/ZZZKR/releases/latest/download/release.json";
 const AUTO_S = 86400; // at most once a day, when someone opens the app
-const RETRY_S = 6 * 3600; // after a failed automatic check
 const MANUAL_S = 30; // "Check for updates" pressed repeatedly
 const MAX_BYTES = 256 * 1024;
 
@@ -40,7 +39,7 @@ export function parseReleases(data: unknown): Dict[] {
     });
   }
   if (!out.size) throw new Error("no releases in the file");
-  return [...out.values()].sort((a, b) => compareVersions(b.version, a.version)).slice(0, 30);
+  return [...out.values()].sort((a, b) => compareVersions(b.version, a.version));
 }
 
 export class Updates {
@@ -56,7 +55,7 @@ export class Updates {
   status(): Dict {
     const s = this.saved();
     const newer = (Array.isArray(s.releases) ? s.releases : []).filter((r: Dict) => compareVersions(r.version, this.current) > 0);
-    return { current: this.current, enabled: s.enabled ?? true, checked_at: s.checked_at ?? null, error: s.error ?? "",
+    return { current: this.current, auto: true, enabled: s.enabled ?? true, checked_at: s.checked_at ?? null, error: s.error ?? "",
       latest: newer[0]?.version ?? null, important: newer.some((r: Dict) => r.important), releases: newer };
   }
   setEnabled(on: boolean): Dict {
@@ -68,8 +67,7 @@ export class Updates {
     if (!this.running) {
       const s = this.saved();
       const since = now() - (s.tried_at || 0);
-      const wait = manual ? MANUAL_S : s.error ? RETRY_S : AUTO_S;
-      if ((since >= 0 && since < wait) || (!manual && s.enabled === false)) return this.status();
+      if ((since >= 0 && since < (manual ? MANUAL_S : AUTO_S)) || (!manual && s.enabled === false)) return this.status();
       this.running = this.download().finally(() => { this.running = null; });
     }
     await this.running;
@@ -80,11 +78,15 @@ export class Updates {
     this.save({ tried_at: t });
     try {
       const r = await fetch(URL, { headers: { "User-Agent": "ZZZKR-update-check" }, signal: AbortSignal.timeout(8000) });
-      if (r.status === 404) return this.save({ error: "No release has been published yet." });
+      if (r.status === 404) return this.save({ error: "No published release was found." });
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
-      const body = await r.arrayBuffer();
-      if (body.byteLength > MAX_BYTES) throw new Error("file too large");
-      this.save({ releases: parseReleases(JSON.parse(new TextDecoder().decode(body))), checked_at: t, error: "" });
+      let text = "", size = 0;
+      const decoder = new TextDecoder();
+      for await (const chunk of r.body as unknown as AsyncIterable<Uint8Array>) { // leaving the loop stops the download
+        if ((size += chunk.byteLength) > MAX_BYTES) throw new Error("file too large");
+        text += decoder.decode(chunk, { stream: true });
+      }
+      this.save({ releases: parseReleases(JSON.parse(text + decoder.decode())), checked_at: t, error: "" });
     } catch (e) {
       console.log(`update check failed: ${(e as Error).name}`);
       this.save({ error: "Could not read the latest release from GitHub. Try again later." });

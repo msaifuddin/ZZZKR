@@ -187,13 +187,14 @@ More: [docs/USAGE.md](docs/USAGE.md).
 
 The app tells you when there is a new version, and **Settings > About** shows
 yours, what changed and a **Check for updates** button. It never updates
-itself. Update the same way you installed:
+itself. Update the same way you installed, with the
+`zzzkr` folder you installed from:
 
-**1. Ask an AI coding agent.** Open your `zzzkr` folder in it and say:
+**1. Ask an AI coding agent.** Open that folder in it and say:
 
 > Update ZZZKR by following AGENTS.md.
 
-**2. Run the update script yourself**, from your `zzzkr` folder:
+**2. Run the update script yourself**:
 
 ```bash
 cd cloudflare
@@ -219,8 +220,9 @@ Your data, keys and settings stay as they are. All versions:
   history and places are readable (the Zeekr account and keys inside stay
   encrypted), so keep that file private.
 - No analytics, no third-party scripts. Map tiles come from OpenStreetMap
-  through the app. Once a day the server reads the latest release notes from
-  GitHub, without sending anything about you or the car; you can turn that off.
+  through the app. At most once a day the server downloads the latest release
+  notes from GitHub. That sends nothing about you or the car, but GitHub sees
+  the server's address, as with any download. You can turn it off.
 
 Full details, including what to do if something leaks:
 [SECURITY.md](SECURITY.md).

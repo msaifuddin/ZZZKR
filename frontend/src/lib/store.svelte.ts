@@ -193,7 +193,9 @@ class AppStore {
     clearInterval(this.stateTimer);
     // The browser re-reads the server's cached state; it never polls the car directly.
     this.stateTimer = window.setInterval(() => {
-      if (document.visibilityState === 'visible') this.refreshState();
+      if (document.visibilityState !== 'visible') return;
+      this.refreshState();
+      if (this.me) updates.load(this.me.is_admin);
     }, 20000);
   }
 

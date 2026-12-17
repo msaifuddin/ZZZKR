@@ -163,17 +163,18 @@ there is an `.env` in the repository root and no `wrangler.jsonc`, this is the
 Docker version: follow
 [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#upgrades-and-migrations) instead.
 
-1. See what is new (this changes nothing):
+1. See what is new (this installs nothing):
 
    ```bash
    cd cloudflare
    npm run update -- --check
    ```
 
-   `Missing script: "update"` means a version before 1.0.0. Run `git pull` in
-   the repository root, `npm install --include=dev` in `cloudflare`, and go on
-   with step 3.
-2. Tell the person their version, the new one and the main changes in plain
+   `Missing script: "update"` means a version before 1.0.0. Read the newest
+   notes at https://github.com/msaifuddin/ZZZKR/blob/main/CHANGELOG.md, do
+   step 2, and then, instead of step 3, follow "From a version before 1.0.0" in
+   [docs/INSTALL.md](docs/INSTALL.md#from-a-version-before-100).
+2. Tell the person which Worker it names, their version, the new one and the main changes in plain
    words, and point out an update marked IMPORTANT. Suggest **Settings > Data
    and privacy > Download backup** in the app, because database changes are not
    undone by going back to an older version. Wait for their go-ahead.
@@ -184,7 +185,8 @@ Docker version: follow
    ```
 
    It downloads the new version and runs the setup script, so the exit codes in
-   step 4 above apply. If it stops because files were changed, show the person
+   "Run the setup script" above apply. If it downloads a newer version than
+   you told them about, say so. If it stops because files were changed, show the person
    which ones and ask; do not discard their changes yourself.
 4. Ask them to reopen the app and check the version in **Settings > About**.
 

@@ -64,7 +64,7 @@ export type StateResponse = {
 export type Me = { id: number; email: string; name: string; role: 'viewer' | 'operator' | 'admin'; can_view_location: boolean; can_control: boolean; is_admin: boolean; two_factor: boolean; csrf: string; timezone?: string; timezone_new?: boolean };
 
 export type Release = { version: string; date: string; important?: boolean; summary: string; changes: string[] };
-export type UpdateStatus = { current: string; enabled: boolean; checked_at: number | null; error: string; latest: string | null; important: boolean; releases: Release[] };
+export type UpdateStatus = { current: string; auto: boolean; enabled: boolean; checked_at: number | null; error: string; latest: string | null; important: boolean; releases: Release[] };
 export type Bootstrap = { app_name: string; version: string; mode: 'demo' | 'live'; synthetic: boolean; needs_setup: boolean; demo_login: boolean; secret_key_from_file: boolean; access?: boolean };
 
 export type Trip = {

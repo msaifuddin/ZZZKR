@@ -1,9 +1,9 @@
 [
   {
-    "version": "1.0.0-rc.1",
+    "version": "1.0.0-rc.2",
     "date": "2026-12-18",
     "important": true,
-    "summary": "First stable version. If you installed before 9 December 2026, update: older versions can no longer sign in to Zeekr.",
+    "summary": "First stable version, used daily on an Australian 7X with a shared account. If you installed before 9 December 2026, update: older versions can no longer sign in to Zeekr.",
     "changes": [
       "Sign-in: fixed Zeekr refusing new sign-ins (error 1001) since December 2026.",
       "Home: a 7X in your own colour that you can turn, with Sentry, open doors and windows, and tyre warnings.",

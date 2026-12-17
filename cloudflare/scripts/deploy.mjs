@@ -2,7 +2,7 @@
 // Usage: npm run deploy   (from the cloudflare folder)
 import { copyFileSync, existsSync, statSync } from "node:fs";
 import { spawnSync } from "node:child_process";
-import { dirname, join } from "node:path";
+import { dirname, isAbsolute, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = dirname(dirname(fileURLToPath(import.meta.url))); // the cloudflare folder
@@ -10,7 +10,8 @@ const frontend = join(here, "..", "frontend");
 const shell = process.platform === "win32";
 
 function run(cmd, args, cwd) {
-  const r = spawnSync(cmd, args, { cwd, stdio: "inherit", shell });
+  // Only npm and npx need the Windows shell, which would split a path like C:\Program Files\nodejs\node.exe.
+  const r = spawnSync(cmd, args, { cwd, stdio: "inherit", shell: shell && !isAbsolute(cmd) });
   if (r.status !== 0) process.exit(r.status ?? 1);
 }
 

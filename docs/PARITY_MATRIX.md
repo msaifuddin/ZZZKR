@@ -165,12 +165,12 @@ The app records each confirmed command per car, so the status becomes
 | Car moved, arrived home, left home | Partly | Yes | Built, tested | |
 | Left unlocked / window open while parked | Not stated | Yes | Built, tested | Condition rules evaluated each poll |
 | Telemetry unavailable, cloud sign-in failed | Not stated | Yes | Built, tested | |
-| Push to phone | iOS push | Web Push (PWA), webhook | Built, tested (delivery mocked) | Web Push needs HTTPS |
-| Auto Sentry by location | Yes | Settings > Automations | Tested offline | [Parking evidence, Home drift protection and GPS fallback](USAGE.md#auto-sentry-at-home-and-away). A saved wait still applies. |
+| Push to phone | iOS push | Web Push (PWA), webhook | Built, confirmed on the owner's phone (18/12/2026) | Web Push needs HTTPS |
+| Auto Sentry by location | Yes | Settings > Automations | Built, confirmed on car (18/12/2026) | [Parking evidence, Home drift protection and GPS fallback](USAGE.md#auto-sentry-at-home-and-away). A saved wait still applies. |
 | Automation history | Not stated | Decisions grouped by day, with evidence | Tested offline | No coordinates in decision details. Missing older evidence is labelled. |
 | Morning summary | Not stated | Optional message after quiet hours | Tested with simulated channels | Off by default. Cooldowns apply per vehicle. |
 | Sentry-not-on reminder (Cloudflare) | No | Alert 'Sentry not on' when the car's last report (driving, or parked + locked where Auto Sentry would arm) is away from safe places with Sentry off and no new report arrives for 5 min | Built, tested (logic) | For no-signal car parks. Once per stop (keyed by odometer), breaks through quiet hours, no extra Zeekr requests. Only while Zeekr still answers (fresh read, same old report) and for episodes under 6 h |
-| Server-run weekly preconditioning | Yes | Controls > Climate schedules: days, ready time, temperature, lead time, optional heated steering wheel, battery minimum, skip next | Built, tested; climate command AU unverified | Sent by this server at the start time (the car's own repeating-timer format is not public). Skips while driving, when not reported parked, when the battery level is unknown or below the minimum, or if the air conditioning is already on. Sends within 10 minutes of the start time at most; after that it is logged as missed. "Started" is announced only once the car confirms. Uses the time zone in Settings, incl. daylight saving |
+| Server-run weekly preconditioning | Yes | Controls > Climate schedules: days, ready time, temperature, lead time, optional heated steering wheel, battery minimum, skip next | Built, confirmed on car (18/12/2026) | Sent by this server at the start time (the car's own repeating-timer format is not public). Skips while driving, when not reported parked, when the battery level is unknown or below the minimum, or if the air conditioning is already on. Sends within 10 minutes of the start time at most; after that it is logged as missed. "Started" is announced only once the car confirms. Uses the time zone in Settings, incl. daylight saving |
 
 ## Platforms
 
@@ -183,7 +183,7 @@ The app records each confirmed command per car, so the status becomes
 | Watch, CarPlay, Siri | Yes | - | Not built |
 | Android Auto | No | - | Not available (category restrictions) |
 | Multi-user with roles | Share car to accounts | Admin / operator / viewer, location permission per user, own two-step sign-in. Household members need no Zeekr account: the one cloud account in Settings bridges everyone | Built, tested |
-| Version, release notes, update check | Not assessed | Settings > About, with a notice for admins when a new version is out. Never installs by itself | Built, tested offline | Reads the notes of the latest GitHub release |
+| Version, release notes, update check | Not assessed | Settings > About, with a notice for admins when a new version is out. Never installs by itself | Built, tested | Reads the notes of the latest GitHub release |
 | Two-step sign-in | Not stated | Authenticator-app codes (TOTP) + one-time recovery codes; admin reset; server-side reset command | Built, tested |
 | Self-hosted without subscription | Self-host still needs a licence | Yes | Built |
 

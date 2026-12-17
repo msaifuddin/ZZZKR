@@ -33,10 +33,12 @@ turns yellow and says "Important update".
    node scripts/release.mjs sync
    ```
 
-2. Commit, and deploy it to your own install. This runs every test first:
+2. Commit, and deploy it to your own install. It runs every test first (the
+   Python ones only if `backend/.venv` exists, so make it once: see
+   [README](../README.md#tests)):
 
    ```bash
-   cd cloudflare && npm run deploy
+   (cd cloudflare && npm run deploy)
    ```
 
 3. Use it. Fix what you find, and repeat step 2.
@@ -54,10 +56,14 @@ turns yellow and says "Important update".
    node scripts/release.mjs publish --yes
    ```
 
-   This pushes `main` and the tag `v1.1.0`, then creates the GitHub release
-   with the notes and a `release.json` file. It uses the GitHub sign-in git
-   already has, which needs write access to the repository's contents. If it
-   stops half-way, run it again.
+   This prepares the GitHub release as a draft with the notes and a
+   `release.json` file, pushes `main` and the tag `v1.1.0`, and then makes the
+   release public. If it stops half-way, run it again: it continues with the
+   same draft.
+
+   It needs a GitHub token with write access to the repository's contents,
+   saved in git for `https://github.com`. Pushing once over HTTPS with the token
+   as the password saves it. An SSH key alone is not enough.
 
 6. Deploy once more, so your own install runs the published version. Its
    **Check for updates** should then say "Up to date".

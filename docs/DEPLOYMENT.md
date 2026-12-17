@@ -145,19 +145,7 @@ The app shows a notice when a new version is out. **Settings > About** has
 your version, the release notes and **Check for updates**. Nothing installs by
 itself.
 
-Take a backup first: database migrations run automatically on start and only
-move forward. Then, in the `zzzkr` folder on the server:
-
-```bash
-git pull
-docker compose up -d --build                     # without Caddy
-docker compose --profile https up -d --build     # with Caddy
-```
-
-`docker compose logs -f zzzkr` shows it starting. Then reopen the app:
-**Settings > About** shows the new version.
-
-Upgrading an install from before the ZZZKR rename: run `docker compose down`
+**Only if your install is from before the ZZZKR rename**, do this first: run `docker compose down`
 before `git pull` (the service used to be called `companion`; with Caddy:
 `docker compose --profile https down`), and rename
 `COMPANION_DOMAIN` to `ZZZKR_DOMAIN` in `.env`. Start it again with
@@ -165,6 +153,20 @@ before `git pull` (the service used to be called `companion`; with Caddy:
 `docker compose --profile https up -d --build`. The existing
 `data/companion.sqlite3` keeps being used. Webhook receivers now get the
 shared secret in `X-ZZZKR-Secret`.
+
+Take a backup first: database migrations run automatically on start and only
+move forward. Then, in the `zzzkr` folder on the server:
+
+```bash
+git pull
+docker compose up -d --build
+```
+
+With the included Caddy, the second command is
+`docker compose --profile https up -d --build`.
+
+`docker compose logs -f zzzkr` shows it starting. Then reopen the app:
+**Settings > About** shows the new version.
 
 ## Running without Docker (development)
 

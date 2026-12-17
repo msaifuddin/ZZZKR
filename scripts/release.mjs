@@ -3,7 +3,7 @@
 //
 //   node scripts/release.mjs sync             write the version and CHANGELOG.md from frontend/src/releases.json
 //   node scripts/release.mjs check            fail if anything is out of step
-//   node scripts/release.mjs publish          show what publishing would do; changes nothing
+//   node scripts/release.mjs publish          show what publishing would do; publishes nothing
 //   node scripts/release.mjs publish --yes    push main and the tag, then publish the GitHub release
 
 import { spawnSync } from "node:child_process";
@@ -23,15 +23,18 @@ const key = (v) => {
   const m = /^(\d{1,4})\.(\d{1,4})\.(\d{1,4})(?:-rc\.(\d{1,3}))?$/.exec(v) || die(`"${v}" is not a version like 1.2.3 or 1.2.3-rc.1`);
   return [+m[1], +m[2], +m[3], m[4] ? +m[4] : 100000];
 };
+const MAX_BYTES = 256 * 1024; // the app refuses a larger file
 const newer = (a, b) => { const x = key(a), y = key(b), i = x.findIndex((n, j) => n !== y[j]); return i >= 0 && x[i] > y[i]; };
 // The app shortens or drops anything past these limits, so refuse it here.
 releases.forEach((r, i) => {
   key(r.version);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(r.date)) die(`${r.version}: date must be YYYY-MM-DD`);
-  if (!r.summary || r.summary.length > 300) die(`${r.version}: summary must be 1-300 characters`);
+  if (![undefined, true, false].includes(r.important)) die(`${r.version}: important must be true or false`);
+  if (typeof r.summary !== "string" || !r.summary || r.summary.length > 300) die(`${r.version}: summary must be 1-300 characters`);
   if (!Array.isArray(r.changes) || r.changes.length > 30 || r.changes.some((c) => typeof c !== "string" || !c || c.length > 400)) die(`${r.version}: changes must be up to 30 lines of 1-400 characters`);
   if (i && !newer(releases[i - 1].version, r.version)) die(`${releases[i - 1].version} must be newer than ${r.version} (newest first)`);
 });
+if (Buffer.byteLength(source) > MAX_BYTES) die("releases.json is over 256 KB. Shorten or remove the oldest entries.");
 const { version } = releases[0];
 
 const notes = (r) => [...(r.important ? ["**Important update.**", ""] : []), r.summary, ...(r.changes.length ? ["", ...r.changes.map((c) => `- ${c}`)] : [])].join("\n");
@@ -46,7 +49,7 @@ const pkg = (f, lock) => {
 const files = {
   "CHANGELOG.md": "# Changelog\n\nWritten by `scripts/release.mjs` from `frontend/src/releases.json`. How to update: [README](README.md#update).\n\n"
     + releases.map((r) => `## ${r.version} (${r.date})\n\n${notes(r)}\n`).join("\n"),
-  "backend/app/version.py": read("backend/app/version.py").replace(/^VERSION = .*$/m, `VERSION = "${version}"`),
+  "backend/app/version.py": `"""Written by scripts/release.mjs from frontend/src/releases.json. Do not edit by hand."""\n\nVERSION = "${version}"\n`,
   ...Object.fromEntries(["frontend", "cloudflare"].flatMap((d) => [[`${d}/package.json`, pkg(`${d}/package.json`)], [`${d}/package-lock.json`, pkg(`${d}/package-lock.json`, true)]])),
 };
 const wrong = () => Object.keys(files).filter((f) => { try { return read(f) !== files[f]; } catch { return true; } });
@@ -71,25 +74,32 @@ async function publish(yes) {
   if (version.includes("-rc.")) die(`${version} is a release candidate. Set the final version and date in frontend/src/releases.json, then run sync and commit.`);
   if (git(["status", "--porcelain"])) die("there are uncommitted changes.");
   if (git(["branch", "--show-current"]) !== "main") die("switch to main first.");
+  // Git and the GitHub release must go to the same repository.
+  for (const k of ["remote.origin.url", "remote.origin.pushurl"]) {
+    const url = git(["config", "--get", k], { ok: true });
+    if (url ? !new RegExp(`^(https://([^@/]+@)?|ssh://git@|git@)github\\.com[:/]${REPO}(\\.git)?/?$`, "i").test(url) : k.endsWith(".url")) die(`origin is not ${REPO}, so nothing was published.`);
+  }
   git(["fetch", "--quiet", "--tags", "origin"]);
   if (git(["merge-base", "--is-ancestor", "origin/main", "HEAD"], { ok: true }) === null) die("main is behind GitHub. Pull first.");
   const head = git(["rev-parse", "HEAD"]);
   const tagged = git(["rev-parse", "--verify", "--quiet", `${tag}^{commit}`], { ok: true });
   if (tagged && tagged !== head) die(`${tag} already exists on another commit. A published version never changes: use the next number.`);
   console.log(`${yes ? "Publishing" : "Would publish"} ${tag} at ${head.slice(0, 7)} on ${REPO}:\n\n${git(["log", "--oneline", "origin/main..HEAD"]) || "(main is already on GitHub)"}\n\n${notes(releases[0])}\n`);
-  if (!yes) return console.log("Nothing was changed. Add --yes to publish.");
+  if (!yes) return console.log("Nothing was published. Add --yes to publish.");
 
   const cred = git(["credential", "fill"], { input: `protocol=https\nhost=github.com\npath=${REPO}.git\n\n` });
-  const token = /^password=(.+)$/m.exec(cred)?.[1] || die("no GitHub sign-in found. Push once with git first.");
+  const token = /^password=(.+)$/m.exec(cred)?.[1] || die("git has no saved GitHub token for https://github.com. See docs/RELEASING.md.");
   const api = `https://api.github.com/repos/${REPO}/releases`;
   const existing = (await github(token, "GET", `${api}?per_page=100`)).find((r) => r.tag_name === tag);
   if (existing && !existing.draft) die(`${tag} is already published: ${existing.html_url}`);
+  // Everything that can fail happens on a draft nobody sees; then the code becomes public, then the release.
+  const fields = { tag_name: tag, name: `ZZZKR ${version}`, body: `${notes(releases[0])}\n\nHow to update: https://github.com/${REPO}#update` };
+  const draft = existing ? await github(token, "PATCH", `${api}/${existing.id}`, fields) : await github(token, "POST", api, { ...fields, draft: true });
+  for (const a of (draft.assets || []).filter((a) => a.name === "release.json")) await github(token, "DELETE", `${api}/assets/${a.id}`);
+  await github(token, "POST", `https://uploads.github.com/repos/${REPO}/releases/${draft.id}/assets?name=release.json`, source);
   if (!tagged) git(["tag", tag]);
   git(["push", "--quiet", "--atomic", "origin", "HEAD:refs/heads/main", `refs/tags/${tag}`]);
-  // A draft first: the app reads release.json from the latest release, so it must be there when that becomes public.
-  if (existing) await github(token, "DELETE", `${api}/${existing.id}`);
-  const draft = await github(token, "POST", api, { tag_name: tag, name: `ZZZKR ${version}`, body: `${notes(releases[0])}\n\nHow to update: https://github.com/${REPO}#update`, draft: true });
-  await github(token, "POST", `https://uploads.github.com/repos/${REPO}/releases/${draft.id}/assets?name=release.json`, source);
+  if (!git(["ls-remote", "origin", `refs/tags/${tag}`]).startsWith(head)) die(`${tag} on GitHub is not this commit. The release is still a draft.`);
   const done = await github(token, "PATCH", `${api}/${draft.id}`, { draft: false, make_latest: "true" });
   console.log(`Published: ${done.html_url}`);
 }

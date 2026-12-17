@@ -254,12 +254,16 @@ From the `cloudflare` folder:
 
 ```bash
 npm run update                  # shows what is new, downloads it and deploys it
-npm run update -- --check       # only shows what is new
+npm run update -- --check       # shows which Worker and what is new; installs nothing
 ```
 
-It stops without changing anything if you edited ZZZKR's own files. It ends by
-running the setup script, so the [exit codes](#with-the-setup-script) are the
-same. If you keep your keys somewhere else, add `-- --keys-dir PATH`.
+It stops without changing anything if you edited ZZZKR's own files, and only
+updates a Worker that already exists. Changes npm made to `package-lock.json`
+are put aside with `git stash`. It ends by running the setup script, so the
+[exit codes](#with-the-setup-script) are the same. If you keep your keys
+somewhere else, add `-- --keys-dir PATH`.
+
+Several Workers? Run it in each Worker's own `zzzkr` folder.
 
 ### By hand
 
@@ -282,19 +286,24 @@ git pull
 cd cloudflare && npm install --include=dev && node scripts/setup.mjs
 ```
 
-If `git pull` says `package-lock.json` would be overwritten, run
-`git checkout -- cloudflare/package-lock.json frontend/package-lock.json` and
-pull again.
+If `git pull` says `package-lock.json` would be overwritten, run `git stash`
+(it puts your local changes aside) and pull again.
 
 ### Downloaded as a ZIP, or the folder is gone
 
-Get a fresh copy with `git clone https://github.com/msaifuddin/ZZZKR.git zzzkr`.
-Copy `cloudflare/wrangler.jsonc` from the old folder into the new `cloudflare`
-folder, then run `npm install --include=dev` and `node scripts/setup.mjs`
-there. If you no longer have `wrangler.jsonc`, make it again as in step 2 of
-[By hand](#by-hand), with the same Worker name, bucket and domain. Your keys
-folder (`~/zzzkr-keys/NAME/`) must still be there: setup never replaces the
-Worker's `DATA_KEY`.
+1. Get a fresh copy next to the old folder, if there is one:
+   `git clone https://github.com/msaifuddin/ZZZKR.git zzzkr-new`
+2. Copy `cloudflare/wrangler.jsonc` from the old folder into
+   `zzzkr-new/cloudflare`. If it is gone, make it again as in step 2 of
+   [By hand](#by-hand), with the same Worker name, bucket and domain as before.
+   The Cloudflare dashboard shows them under **Workers & Pages > your Worker >
+   Settings**.
+3. `npx wrangler whoami` must show the account that Worker is in. With several
+   accounts, set `CLOUDFLARE_ACCOUNT_ID` to the right one.
+4. Your keys folder (`~/zzzkr-keys/NAME/`) must still be there. Never make new
+   keys for an existing Worker.
+5. In `zzzkr-new/cloudflare`: `npm install --include=dev`, then
+   `npm run update`. It stops if it can not find your Worker.
 
 ### Docker
 

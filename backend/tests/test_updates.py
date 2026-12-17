@@ -1,6 +1,8 @@
 """The update check. GitHub is always faked here."""
 
 import json
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import httpx
@@ -98,11 +100,25 @@ def test_keeps_the_last_good_answer(h, github, body, status):
     github.answers(body, status)
     s = h.ctx.updates.check()
     assert s["latest"] == "1.1.0" and s["checked_at"] == 5 and s["error"].startswith("Could not read")
+    h.ctx.updates.check()  # a failure does not make it ask more than once a day
+    assert github.calls == 1
+
+
+def test_a_second_visitor_waits_for_the_running_check(h, monkeypatch):
+    started, release = threading.Event(), threading.Event()
+    def slow():
+        started.set(); release.wait(5)
+        return U.parse_releases([rel("99.0.0")])
+    monkeypatch.setattr(U, "download", slow)
+    with ThreadPoolExecutor(2) as pool:
+        first = pool.submit(h.ctx.updates.check); started.wait(5)
+        second = pool.submit(h.ctx.updates.check); release.set()
+        assert first.result(5)["latest"] == second.result(5)["latest"] == "99.0.0"
 
 
 def test_nothing_published_yet(h, github):
     github.answers(b"", 404)
-    assert h.ctx.updates.check()["error"] == "No release has been published yet."
+    assert h.ctx.updates.check()["error"] == "No published release was found."
 
 
 def test_only_admins_check_or_change_the_setting(h, github):
