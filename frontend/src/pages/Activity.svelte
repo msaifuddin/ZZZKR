@@ -129,16 +129,16 @@
     <div class="spread" style="margin-bottom:8px"><span class="small muted">Who sent what, and whether the car confirmed it.</span>
       <a class="btn sm" href="/api/vehicles/{app.vehicleId}/export/commands.csv"><Icon name="download" size={16} />Export</a></div>
     <div class="table-wrap">
-      <table class="table">
+      <table class="table narrow-rows audit">
         <thead><tr><th>When</th><th>Command</th><th>By</th><th>Result</th><th>Detail</th></tr></thead>
         <tbody>
           {#each commands as c}
             <tr>
-              <td class="nowrap">{fmtDateTime(c.requested_at)}</td>
-              <td>{c.label}{#if c.params && Object.keys(c.params).length}<span class="faint small"> {Object.entries(c.params).map(([k, v]) => `${k}=${v}`).join(', ')}</span>{/if}</td>
-              <td>{c.user_label || '-'}</td>
-              <td><span class="pill {statusTone[c.status] ?? ''}">{statusText[c.status] ?? c.status}</span></td>
-              <td class="small muted">{c.message}</td>
+              <td class="nowrap meta when">{fmtDateTime(c.requested_at)}</td>
+              <td class="what">{c.label}{#if c.params && Object.keys(c.params).length}{' '}<span class="faint small">{Object.entries(c.params).map(([k, v]) => `${k}=${v}`).join(', ')}</span>{/if}</td>
+              <td class="meta end by">{c.user_label || '-'}</td>
+              <td class="end result"><span class="pill {statusTone[c.status] ?? ''}">{statusText[c.status] ?? c.status}</span></td>
+              <td class="small muted full detail">{c.message}</td>
             </tr>
           {:else}<tr><td colspan="5" class="faint">No commands yet.</td></tr>{/each}
         </tbody>
@@ -148,13 +148,13 @@
 {:else}
   <section class="card">
     <div class="table-wrap">
-      <table class="table">
+      <table class="table narrow-rows alerts">
         <thead><tr><th>When</th><th>Alert</th><th>Status</th><th>Channels</th></tr></thead>
         <tbody>
           {#each notes as n}
-            <tr><td class="nowrap">{fmtDateTime(n.ts)}</td><td><b>{n.title}</b><div class="small faint">{n.body}</div></td>
-              <td><span class="pill {n.status === 'sent' ? 'good' : n.status === 'quiet' ? '' : n.status === 'failed' ? 'crit' : ''}">{n.status === 'quiet' ? 'Suppressed (quiet hours)' : n.status === 'no_channel' ? 'No channel set up' : n.status}</span></td>
-              <td class="small muted">{Object.entries(n.channels || {}).map(([k, v]) => `${k}: ${v}`).join(', ')}</td></tr>
+            <tr><td class="nowrap meta when">{fmtDateTime(n.ts)}</td><td class="full what"><b>{n.title}</b><div class="small faint">{n.body}</div></td>
+              <td class="end result"><span class="pill {n.status === 'sent' ? 'good' : n.status === 'quiet' ? '' : n.status === 'failed' ? 'crit' : ''}">{n.status === 'quiet' ? 'Suppressed (quiet hours)' : n.status === 'no_channel' ? 'No channel set up' : n.status}</span></td>
+              <td class="small muted full detail">{Object.entries(n.channels || {}).map(([k, v]) => `${k}: ${v}`).join(', ')}</td></tr>
           {:else}<tr><td colspan="4" class="faint">No alerts sent yet.</td></tr>{/each}
         </tbody>
       </table>
@@ -182,4 +182,12 @@
   .td { font-size: 12.5px; }
   .tm { font-size: 12px; padding-top: 7px; }
   .nowrap { white-space: nowrap; }
+  /* Stacked rows on narrow screens (.table.narrow-rows in app.css): what and result first, then when and who. */
+  @container (max-width: 680px) {
+    .audit .what, .alerts .what { order: 1; font-weight: 560; }
+    .audit .result { order: 2; }
+    .when { order: 3; }
+    .by, .alerts .result { order: 4; }
+    .detail { order: 5; }
+  }
 </style>

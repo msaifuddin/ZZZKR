@@ -13,10 +13,11 @@ export const finishes = [
   { src: paint0, views: views('green'), name: 'Forest Green', paint: '#214a33', codes: ['i50', 'green', 'pbahj0081967'] },
   { src: paint1, views: views('black'), name: 'Onyx Black', paint: '#22262e', codes: ['717', 'black', 'pbahj0161967'] },
   { src: paint2, views: views('grey'), name: 'Tech Grey', paint: '#888f99', codes: ['zk01', 'c34', 'pbahj0201967', 'grey', 'gray'] },
-  { src: paint3, name: 'Crystal White', paint: '#f6f7fc', codes: ['707', 'white'] },
+  // Zeekr Australia sells one white: its configurator says Pearl White, its model page Crystal White.
+  { src: paint3, views: views('pearl'), name: 'Pearl White', paint: '#f6f7fc', codes: ['707', 'white', 'crystalwhite', 'pbahj0181967'] },
   { src: paint4, views: views('two-tone'), name: 'Tech Grey · Black roof', paint: '#888f99', roof: '#10141c', codes: ['techgreyblackroof', 'techgreywithblackroof'] },
-  { src: paint5, offsetY: 2, name: 'Brook Blue · Silver roof', paint: '#79acc5', roof: '#dae1eb', codes: ['2040b50g','brookblue','brookeblue','brookbluewithsilverroof'] },
-  { src: views('pearl')[1], views: views('pearl'), name: 'Pearl White', paint: '#e9e6df', codes: ['pearlwhite','pbahj0181967'] }
+  // No longer on the Australian site; kept for cars already sold in it. Only one angle exists.
+  { src: paint5, offsetY: 2, name: 'Brook Blue · Silver roof', paint: '#79acc5', roof: '#dae1eb', codes: ['2040b50g','brookblue','brookeblue','brookbluewithsilverroof'] }
 ];
 const key = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
 export function finishFor(value: string | null | undefined) {

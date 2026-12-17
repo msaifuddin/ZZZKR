@@ -40,10 +40,12 @@ that can not run now is greyed out; tap it to see why.
 ### Interactive 7X view
 
 The car stays centred as you drag left or right. Use the dots below it for a
-specific angle. Forest Green, Onyx
-Black, Tech Grey, Tech Grey with a black roof and Pearl White each have five
+specific angle. Onyx Black, Pearl White, Tech Grey, Tech Grey with a black roof
+and Forest Green each have five
 [Australian Performance AWD views](https://conf.zeekrlife.com/en-au/?linkCode=1967).
-Crystal White and Brook Blue have one image each. Photos show the trim and
+Brook Blue with a silver roof is an earlier Australian colour and has one image,
+so it does not turn. Zeekr Australia's pages show matching white photos under two
+names, Pearl White and Crystal White; the app uses Pearl White. Photos show the trim and
 colour. Read the badges and markers for the last reported state.
 
 - **Sentry** shows Armed, Off or Unknown. Auto Sentry can be enabled while the
@@ -146,7 +148,8 @@ the Zeekr cloud.
 
 - **Timeline**: everything the car and the app did, searchable and filterable
   (locked, unlocked, doors, charging, places, commands, automations).
-- **Command audit**: every command with who sent it and how it ended.
+- **Command audit**: every command with who sent it and how it ended. On a
+  phone each command is a short block instead of a table row.
 - **Alerts sent**: what was sent to your phone or webhook, and what quiet
   hours held back.
 
@@ -236,6 +239,10 @@ rates. A later match can fill in a missing place. Existing closed sessions
 are unchanged.
 
 ## Settings
+
+On a phone, Settings opens as a list: tap a section to open it, and **Settings**
+at the top (or the phone's Back) to return. On a tablet or computer the list
+stays beside the open section.
 
 - **General**: theme, [time zone](#time-zone), quick actions on Home.
 - **Alerts**, **Automations**: above.

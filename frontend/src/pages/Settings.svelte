@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { MediaQuery } from 'svelte/reactivity';
   import VehiclePaint from '../components/VehiclePaint.svelte';
   import Icon from '../components/Icon.svelte';
   import Toggle from '../components/Toggle.svelte';
@@ -25,14 +26,18 @@
     { id: 'account', label: 'My account', icon: 'user' },
     { id: 'about', label: 'About', icon: 'info' },
   ]);
-  let tab = $state(router.query.get('tab') ?? 'general');
-  // A link to a tab this account can not see (e.g. Users behind Cloudflare Access) opens General.
-  $effect(() => {
-    if (!tabs.some((t) => t.id === tab)) tab = 'general';
-  });
+  // From 700 px the section list sits beside the open section. On a phone it is its own page first.
+  const wide = new MediaQuery('min-width: 700px');
+  // A link to a section this account can not see (e.g. Users behind Cloudflare Access) opens no section.
+  const section = $derived(tabs.find((t) => t.id === router.query.get('tab')));
+  const tab = $derived(section?.id ?? 'general');
   function go(t: string) {
-    tab = t;
-    history.replaceState({}, '', `/settings?tab=${t}`);
+    router.go(`/settings?tab=${t}`, wide.current);
+    if (!wide.current) history.replaceState({ fromList: true }, ''); // so Back below returns to the list
+  }
+  function backToList() {
+    if (history.state?.fromList) history.back();
+    else router.go('/settings', true);
   }
 
   let st = $state<any>(null);
@@ -453,15 +458,24 @@
   const SUPPORTED = ['hmac_access_key', 'hmac_secret_key', 'password_public_key', 'prod_secret', 'vin_key', 'vin_iv'];
 </script>
 
-<header class="page-head"><h1 class="h1">Settings</h1></header>
+<header class="page-head">
+  {#if section && !wide.current}
+    <button class="btn ghost sm back" onclick={backToList}><Icon name="back" size={16} />Settings</button>
+    <h1 class="h1">{section.label}</h1>
+  {:else}<h1 class="h1">Settings</h1>{/if}
+</header>
 
 <div class="layout">
-  <nav class="tabs" aria-label="Settings sections">
+  {#if wide.current || !section}
+  <nav class="tabs" class:card={!wide.current} aria-label="Settings sections">
     {#each tabs as t}
-      <button class:on={tab === t.id} onclick={() => go(t.id)}><Icon name={t.icon} size={17} />{t.label}</button>
+      <button class:on={wide.current && tab === t.id} aria-current={wide.current && tab === t.id ? 'true' : undefined} onclick={() => go(t.id)}>
+        <Icon name={t.icon} size={wide.current ? 17 : 20} /><span>{t.label}</span>{#if !wide.current}<Icon name="chevron" size={16} />{/if}</button>
     {/each}
   </nav>
+  {/if}
 
+  {#if wide.current || section}
   <div class="panel">
     {#if !st && loadError}<div class="card load-err" role="alert"><span>Could not load settings: {loadError}</span><button class="btn sm" onclick={load}>Try again</button></div>
     {:else if !st}<div class="skel" style="height:300px"></div>
@@ -709,17 +723,17 @@
       <section class="card">
         <h2 class="h3">Users</h2>
         <p class="hint"><b>Viewer</b>: read only. <b>Operator</b>: can send commands. <b>Admin</b>: also manages settings, users and the cloud account.</p>
-        <div class="table-wrap"><table class="table">
+        <div class="table-wrap"><table class="table narrow-rows users">
           <thead><tr><th>User</th><th>Role</th><th>Location</th><th>Two-step</th><th>Last sign-in</th><th></th></tr></thead>
           <tbody>
             {#each users as u}
               <tr class:dim={u.disabled}>
                 <td><b>{u.name}</b><div class="small faint">{u.email}</div></td>
                 <td><select class="input mini wide" value={u.role} onchange={(e) => patchUser(u.id, { role: (e.target as HTMLSelectElement).value })}><option value="viewer">Viewer</option><option value="operator">Operator</option><option value="admin">Admin</option></select></td>
-                <td><Toggle checked={!!u.can_view_location} onchange={(v) => patchUser(u.id, { can_view_location: v })} label="Can see location" /></td>
-                <td>{#if u.two_factor}<span class="pill good">On</span>{:else}<span class="small faint">Off</span>{/if}</td>
-                <td class="small">{u.last_login_at ? fmtDateTime(u.last_login_at) : 'never'}</td>
-                <td class="nowrap">{#if u.id !== app.me?.id}{#if u.two_factor}<button class="btn ghost sm" onclick={() => resetUserTfa(u)}>Reset two-step</button>{/if}<button class="btn ghost sm" onclick={() => patchUser(u.id, { disabled: !u.disabled })}>{u.disabled ? 'Enable' : 'Disable'}</button>
+                <td data-label="Location"><Toggle checked={!!u.can_view_location} onchange={(v) => patchUser(u.id, { can_view_location: v })} label="Can see location" /></td>
+                <td class="end" data-label="Two-step">{#if u.two_factor}<span class="pill good">On</span>{:else}<span class="small faint">Off</span>{/if}</td>
+                <td class="small full" data-label="Last sign-in">{u.last_login_at ? fmtDateTime(u.last_login_at) : 'never'}</td>
+                <td class="nowrap full acts">{#if u.id !== app.me?.id}{#if u.two_factor}<button class="btn ghost sm" onclick={() => resetUserTfa(u)}>Reset two-step</button>{/if}<button class="btn ghost sm" onclick={() => patchUser(u.id, { disabled: !u.disabled })}>{u.disabled ? 'Enable' : 'Disable'}</button>
                   <button class="btn ghost icon sm" aria-label="Remove" onclick={() => removeUser(u)}><Icon name="trash" size={15} /></button>{/if}</td>
               </tr>
             {/each}
@@ -881,17 +895,22 @@
       </section>
     {/if}
   </div>
+  {/if}
 </div>
 
 <style>
   .load-err { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; overflow-wrap: anywhere; }
   .page-head { margin-bottom: 14px; }
-  .layout { display: grid; gap: 14px; grid-template-columns: 1fr; }
-  .tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
-  .tabs button { display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 12px; border-radius: 11px; border: 1px solid var(--hairline); background: var(--surface);
-    font-size: 13.5px; font-weight: 560; color: var(--text-2); white-space: nowrap; }
-  .tabs button.on { background: var(--accent-soft); color: var(--text); border-color: transparent; }
-  .tabs button.on :global(.ico) { color: var(--accent); }
+  .back { margin: 0 0 4px -10px; }
+  .layout { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }
+  .tabs { display: flex; flex-direction: column; }
+  .tabs button { display: flex; align-items: center; gap: 14px; min-height: 54px; padding: 0; border: 0; background: transparent;
+    font-size: 15px; font-weight: 560; color: var(--text); text-align: left; }
+  .tabs button span { flex: 1; min-width: 0; }
+  .tabs button :global(.ico) { color: var(--text-3); flex: none; }
+  .tabs.card { padding-block: 4px; }
+  .tabs.card button + button { border-top: 1px solid var(--hairline); }
+  .tabs.card button :global(.ico:first-child) { color: var(--accent); }
   .panel { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
   .line { display: flex; justify-content: space-between; align-items: center; gap: 14px; padding: 12px 0; border-bottom: 1px solid var(--hairline); }
   .line.last { border-bottom: 0; padding-bottom: 0; }
@@ -911,7 +930,7 @@
   .unit-in { display: flex; align-items: center; gap: 8px; }
   .unit-in .input { width: 100%; min-width: 0; text-align: right; }
   .unit-in span { width: 28px; flex: none; font-size: 13px; color: var(--text-3); }
-  .periods { display: flex; flex-direction: column; margin-top: 4px; }
+  .periods { display: flex; flex-direction: column; margin-top: 4px; container-type: inline-size; }
   .period { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 0.8fr) minmax(0, 1fr) minmax(0, 1fr) 34px;
     grid-template-areas: "name rate from to del"; gap: 8px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--hairline); }
   .period.head { font-size: 12px; font-weight: 600; color: var(--text-3); padding: 4px 0; }
@@ -919,7 +938,8 @@
   .pc { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
   .plabel { display: none; font-size: 11.5px; color: var(--text-3); }
   .p-name { grid-area: name; } .p-from { grid-area: from; } .p-to { grid-area: to; } .p-rate { grid-area: rate; } .p-del { grid-area: del; }
-  @media (max-width: 560px) {
+  /* Two lines per period where four fields side by side would cut the times off. */
+  @container (max-width: 620px) {
     .period { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 34px; grid-template-areas: "name rate del" "from to ."; align-items: end; }
     .period.head { display: none; }
     .plabel { display: block; }
@@ -939,10 +959,20 @@
   .codes { columns: 2; column-gap: 24px; margin: 12px 0; padding-left: 22px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 14.5px; line-height: 1.9; user-select: all; }
   @media (min-width: 640px) { .scan { grid-template-columns: auto 1fr; } }
   h2.h3 { margin-bottom: 4px; }
+  @media (min-width: 700px) {
+    .layout { grid-template-columns: 180px minmax(0, 1fr); align-items: start; }
+    .tabs { position: sticky; top: 20px; gap: 6px; }
+    .tabs button { gap: 8px; min-height: 40px; padding: 0 12px; border-radius: 11px; font-size: 13.5px; color: var(--text-2); }
+    .tabs button.on { background: var(--accent-soft); color: var(--text); }
+    .tabs button.on :global(.ico) { color: var(--accent); }
+  }
   @media (min-width: 1024px) {
-    .layout { grid-template-columns: 220px 1fr; align-items: start; }
-    .tabs { flex-direction: column; position: sticky; top: 20px; }
-    .tabs button { border: 0; background: transparent; height: 40px; }
+    .layout { grid-template-columns: 220px minmax(0, 1fr); }
     .panel { max-width: 860px; }
+  }
+  /* Stacked rows where the table does not fit (.table.narrow-rows in app.css). */
+  @container (max-width: 680px) {
+    .users .input.mini.wide { width: 116px; }
+    .users .acts { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 4px; }
   }
 </style>

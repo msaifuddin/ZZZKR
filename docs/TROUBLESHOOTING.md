@@ -4,7 +4,9 @@
 
 - **Unexpected colour** — Check **Settings > Vehicle > Exterior colour**.
   Automatic falls back to Forest Green if the report is missing or unrecognised.
-- **No angle buttons** — Brook Blue and Crystal White have one image.
+- **No angle buttons** — Brook Blue has one image. Every other colour turns.
+- **No Crystal White** — It is listed as Pearl White. A car saved or reported as
+  Crystal White shows as Pearl White.
 - **Sentry off with Auto Sentry enabled** — The shield reflects the latest
   vehicle reading. Check its age and **Settings > Automations > Automation
   history** before changing anything.

@@ -124,7 +124,7 @@
   .page-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 16px; }
   .page-head p { margin: 4px 0 0; }
   .layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-items: start; }
-  .tyre-body { display: grid; grid-template-columns: 1fr; gap: 14px; }
+  .tyre-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
   .tv { height: 300px; }
   .tlist { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .tlist li { background: var(--surface-2); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; font-size: 13px; min-width: 0; }

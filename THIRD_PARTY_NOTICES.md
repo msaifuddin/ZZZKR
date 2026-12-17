@@ -146,7 +146,8 @@ used only to show which car the app is for.
 The six PNGs in `frontend/src/assets/7x/` are original vehicle images from
 [Zeekr Australia](https://www.zeekrlife.com/en-au/models/zeekr-7x/).
 Rights remain with the respective owners. The project licence excludes these
-images. Confirm permission before redistribution.
+images. Confirm permission before redistribution. `Crystal-White-AWD.png` is the
+preview for Pearl White, the name Zeekr's configurator uses for the same white.
 
 - [Onyx-Black-AWD.png](https://zcms.zeekrlife.com/published/assets/a1d4cb00c80d0816306a3d96cdd780e3073075728f7868b62c3157a6ce65a6c4/Onyx-Black-AWD.png)
 - [Tech-Grey-AWD-1.png](https://zcms.zeekrlife.com/published/assets/6dbc6b7ffddf8597811f1046ad20910352b6ce13b46059fdc91c7234674b364e/Tech-Grey-AWD-1.png)

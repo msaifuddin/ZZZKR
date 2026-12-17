@@ -236,7 +236,7 @@
   .load-err { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; overflow-wrap: anywhere; }
   .page-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; margin-bottom: 16px; flex-wrap: wrap; }
   .page-head p { margin: 4px 0 0; }
-  .layout { display: grid; gap: 14px; grid-template-columns: 1fr; }
+  .layout { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }
   .now-body { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; justify-content: center; }
   .now-kv { flex: 1; min-width: 240px; gap: 14px; }
   .v.sm { font-size: 15px; }

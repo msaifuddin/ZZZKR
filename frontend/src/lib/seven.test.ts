@@ -7,6 +7,7 @@ it('maps AU paint codes and recognises the two-tone finishes before plain grey',
     expect(finishFor(id)).toBe(finishes[i]);
   for(const paint of finishes)expect(finishFor(paint.name)).toBe(paint);
   expect(finishFor('  Forest GREEN ')).toBe(finishes[0]);
+  for(const white of ['Crystal White','Pearl White','PBAHJ018_1967'])expect(finishFor(white)?.name).toBe('Pearl White');
   expect(finishFor('')).toBeUndefined();
   expect(finishFor('unrecognised')).toBeUndefined();
 });
@@ -21,7 +22,7 @@ it('shows unknown and distinguishes lock state from opening status',()=>{
 });
 
 it('prefers the saved artwork, then the reported finish, then Forest Green',()=>{
-  expect(new Set(finishes.map(f=>f.src)).size).toBe(7);
+  expect(new Set(finishes.map(f=>f.src)).size).toBe(6);
   expect(vehicleFinish('Onyx Black','707')).toBe(finishes[1]);
   expect(vehicleFinish('','707')).toBe(finishes[3]);
   expect(vehicleFinish('', 'unknown')).toBe(finishes[0]);

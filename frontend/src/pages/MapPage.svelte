@@ -147,7 +147,7 @@
 <style>
   .page-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 16px; }
   .page-head p { margin: 4px 0 0; }
-  .layout { display: grid; gap: 14px; grid-template-columns: 1fr; }
+  .layout { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }
   .mapcard { padding: 0; height: 56dvh; min-height: 320px; overflow: hidden; }
   .empty { display: grid; place-items: center; height: 100%; color: var(--text-3); }
   .pi { width: 32px; height: 32px; border-radius: 10px; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; flex: none; }

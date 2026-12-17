@@ -62,7 +62,7 @@ The app records each confirmed command per car, so the status becomes
 
 | Feature | MyZeekr | This project | Status | Cloud source / notes |
 |---|---|---|---|---|
-| Vehicle image | Not assessed | Per-vehicle colour on Home, five AU angles for supported finishes | Built | Photos blend in place. The viewer shows Sentry, tyre alerts and opening status |
+| Vehicle image | Not assessed | Per-vehicle colour on Home: five current AU finishes with five angles each, plus Brook Blue (earlier AU colour, one angle) | Built | Photos blend in place. The viewer shows Sentry, tyre alerts and opening status |
 | Battery % and range | Yes | Home hero, Energy ring, trends | Built, AU unverified | `electricVehicleStatus.chargeLevel`, `distanceToEmptyOnBatteryOnly` |
 | Range at 100% / 20% | Not stated | Not shown | Not shown | `distanceToEmptyOnBattery100Soc` / `20Soc` gave 95 km at 100% vs 233 km current on the AU 7X; the official app never displays them |
 | Charging power, voltage, current, time until charged | Yes (`%s h %s min`) | Power on Home and Energy while charging; voltage and current on Energy; time until charged on Home ("18 h 31 min until charged") | Verified on AU 7X | Power, voltage and current from the `qrvs` charging endpoint; time until charged from the vehicle status; `timeToFullyCharged`: 2046/2047 and >1440 min mean "calculating", as in the official app |

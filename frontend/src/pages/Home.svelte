@@ -207,7 +207,7 @@
   .qa:disabled, .qa.dim { opacity: 0.5; }
   .ql { text-align: center; line-height: 1.25; }
 
-  .cards { margin-top: 14px; display: grid; grid-template-columns: 1fr; gap: 14px; }
+  .cards { margin-top: 14px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
   .small-v { font-size: 15px; text-transform: capitalize; }
   .more { display: inline-flex; align-items: center; gap: 2px; margin-top: 12px; }
   .empty { padding: 30px 10px; text-align: center; color: var(--text-3); font-size: 13px; border: 1px dashed var(--hairline-strong); border-radius: 12px; }

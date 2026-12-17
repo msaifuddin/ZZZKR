@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { finishes, vehicleFinish } from '../lib/seven';
+  import { finishes, finishFor, vehicleFinish } from '../lib/seven';
   let { colour = '', selected = $bindable('') }: {colour?: string; selected: string} = $props();
   const finish = $derived(vehicleFinish(selected,colour));
 </script>
@@ -12,7 +12,7 @@
       <strong>{finish.name}</strong>
       <div class="swatches">
         {#each finishes as f}
-          <button type="button" class="paint" title={f.name} aria-label={f.name} aria-pressed={selected===f.name}
+          <button type="button" class="paint" title={f.name} aria-label={f.name} aria-pressed={finishFor(selected)===f}
             onclick={()=>selected=f.name}>
             <i style:background={'linear-gradient(145deg,'+(f.roof??f.paint)+' 34%,'+f.paint+' 36%)'}></i>
           </button>
@@ -21,7 +21,7 @@
       <button type="button" class="chip" class:on={!selected} aria-pressed={!selected} onclick={()=>selected=''}>
         Automatic
       </button>
-      <p class="hint">Automatic uses the reported colour when recognised, otherwise Forest Green. This changes the artwork on Home and Controls.</p>
+      <p class="hint">Automatic uses the reported colour when recognised, otherwise Forest Green. This changes the picture on Home.</p>
     </div>
   </div>
 </fieldset>

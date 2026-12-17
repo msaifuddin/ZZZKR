@@ -261,7 +261,7 @@
   .page-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 16px; }
   .page-head p { margin: 4px 0 0; max-width: 620px; }
   .note { display: flex; gap: 10px; align-items: center; margin-bottom: 14px; color: var(--text-2); }
-  .groups { display: grid; grid-template-columns: 1fr; gap: 14px; }
+  .groups { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
   @media (min-width: 900px) { .groups { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; } }
   @media (min-width: 1400px) { .groups { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
   .btn-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }

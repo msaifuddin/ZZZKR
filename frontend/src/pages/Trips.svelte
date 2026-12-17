@@ -216,7 +216,7 @@
   .tile .v { font-size: 24px; font-weight: 650; letter-spacing: -0.02em; }
   .tile .v.sm { font-size: 19px; }
   .tile .v small { font-size: 12.5px; color: var(--text-2); font-weight: 500; margin-left: 3px; }
-  .split { display: grid; grid-template-columns: 1fr; gap: 14px; margin-top: 14px; }
+  .split { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; margin-top: 14px; }
   .filters { display: flex; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
   .search { position: relative; flex: 1; min-width: 160px; }
   .search :global(.ico) { position: absolute; left: 12px; top: 14px; color: var(--text-3); }
