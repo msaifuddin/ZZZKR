@@ -11,6 +11,7 @@ from pathlib import Path
 from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, JSONResponse, Response
 
+from . import localtime
 from .adapters.demo import DemoAdapter
 from .automations import Automations
 from .adapters.zeekr_cloud import ZeekrCloudAdapter
@@ -68,6 +69,7 @@ def create_app(settings: Settings | None = None, adapter=None, start_poller: boo
     settings = settings or load_settings()
     setup_logging(settings.log_level)
     db = Database(settings.db_path)
+    localtime.load(db)
     crypto = Crypto(settings.secret_key)
     store = SecretStore(db, crypto)
     if adapter is None:

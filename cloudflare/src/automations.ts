@@ -505,6 +505,12 @@ export class Preconditioner {
     return clean;
   }
 
+  /** The time zone changed, so every start moved: starts before t were not missed, they never applied. */
+  startAgainFrom(vid: number, t: number) {
+    const items = this.schedules(vid);
+    if (items.length) this.db.setSetting(`precondition:${vid}`, items.map((s) => ({ ...s, active_from: t })));
+  }
+
   private runs(vid: number): Dict { return this.db.getSetting(`precondition_runs:${vid}`, {}) || {}; }
   private saveRuns(vid: number, runs: Dict) {
     // Never overwrite a settled run with an older unsettled copy held by another caller.

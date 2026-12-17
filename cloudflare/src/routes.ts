@@ -9,7 +9,7 @@ import { SecretStore } from "./crypto";
 import { Database, DATA_TABLES } from "./db";
 import { listRules, Notifier, RULES } from "./notify";
 import { CommandRejected, DEFAULT_POLLING, DEFAULT_PREFS, hasRole, SessionUser, VehicleService } from "./service";
-import { Dict, fmtLocal, HttpError, now, timingSafeEqualStr } from "./util";
+import { Dict, fmtLocal, HttpError, now, timeZone, timingSafeEqualStr, validTimeZone } from "./util";
 
 export const VERSION = "0.2.0-cf";
 const RANGES: Dict = { "24h": 86400, "7d": 7 * 86400, "30d": 30 * 86400, "90d": 90 * 86400, "1y": 365 * 86400, all: 20 * 365 * 86400 };
@@ -144,7 +144,7 @@ export class App {
     on("GET", "/api/auth/me", async (c) => {
       const u = this.owner(c);
       return { id: u.id, email: u.email, name: u.email, role: u.role, can_view_location: true, can_control: true, is_admin: true,
-        two_factor: false, csrf: "", access: true };
+        two_factor: false, csrf: "", access: true, timezone: timeZone(), timezone_new: this.svc.timeZoneNew() };
     });
     on("GET", "/api/auth/check", async (c) => { this.owner(c); return { ok: true }; });
     on("POST", "/api/auth/logout", () => ({ ok: true, access_logout: "/cdn-cgi/access/logout" }));
@@ -184,6 +184,7 @@ export class App {
         pending_command: pending ? this.svc.command(pending.id) : null,
         connection: Object.fromEntries(["last_poll_ok_at", "last_poll_error", "consecutive_failures", "auth_paused_until", "synthetic", "configured"].map((k) => [k, conn[k]])),
         poll_interval_s: this.svc.intervalFor(vid),
+        timezone: timeZone(), // so a page left open follows a change made on another device
         // Shown only once the trip log has been read successfully, and hidden while Zeekr refuses it (079001).
         trips_available: ((st: Dict) => !!(st.ok || st.ever_ok) && st.code !== "079001")(this.db.getSetting(`trips_status:${vid}`, null) || {}),
       };
@@ -436,7 +437,7 @@ export class App {
       const ch = await this.notifier.channels();
       if (ch.webhook.secret) ch.webhook.secret = "********";
       return { prefs: this.svc.prefs(), polling: this.svc.polling(), polling_defaults: DEFAULT_POLLING, tariffs: this.svc.tariffs(),
-        quiet_hours: this.notifier.quiet(), channels: ch, rules: listRules(this.db), mode: "live", secret_key_from_file: false };
+        quiet_hours: this.notifier.quiet(), timezone: timeZone(), channels: ch, rules: listRules(this.db), mode: "live", secret_key_from_file: false };
     });
     const merge = (key: string, defaults: Dict, values: Dict) => {
       const cur = { ...defaults, ...(this.db.getSetting(key, {}) || {}) };
@@ -465,6 +466,12 @@ export class App {
       const res = merge("polling", DEFAULT_POLLING, vals);
       this.svc.requestWake(now());
       return res;
+    });
+    on("PUT", "/api/settings/timezone", async (c) => {
+      await this.role(c, "admin");
+      const name = c.body.timezone;
+      if (!validTimeZone(name)) return bad(422, "Unknown time zone.");
+      return { timezone: this.svc.setTimeZone(name) };
     });
     on("PUT", "/api/settings/tariffs", async (c) => {
       await this.role(c, "admin");

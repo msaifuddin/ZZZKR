@@ -22,20 +22,20 @@ import threading
 import time
 from datetime import datetime, timedelta
 from typing import Any
-from zoneinfo import ZoneInfo
 
 from . import commands as cmdcat
+from . import localtime
 from .adapters.base import ENDPOINTS, AdapterAuthError, AdapterError, NotConfigured, VehicleAdapter
 from .analytics import DEFAULT_TARIFFS, ChargeTracker, SampledTripTracker, apply_retention, ingest_cloud_trips
 from .crypto import Crypto, SecretStore
 from .db import Database
 from .events import detect
+from .localtime import tz
 from .normalize import normalise, telemetry_row
 from .notify import Notifier
 from .security import RateLimiter, SessionUser
 
 log = logging.getLogger(__name__)
-TZ = ZoneInfo("Australia/Sydney")
 
 DEFAULT_POLLING = {
     "parked_s": 600,
@@ -119,6 +119,22 @@ class VehicleService:
 
     def tariffs(self) -> dict:
         return self.db.get_setting("tariffs", None) or DEFAULT_TARIFFS
+
+    def set_timezone(self, name: str) -> str:
+        """Save the time zone and use it from now on for schedules, quiet hours, tariffs and dates."""
+        before = tz().key
+        self.db.set_setting(localtime.SETTING, name)
+        after = localtime.use(name)
+        if after != before:
+            now = time.time()
+            for v in self.vehicles():
+                self.automations.pre.start_again_from(v["id"], now)
+            self.wake()
+        return after
+
+    def timezone_new(self) -> bool:
+        """A new install (no zone saved, no car yet): the first browser can set the zone without asking."""
+        return self.db.get_setting(localtime.SETTING, None) is None and not self.vehicles()
 
     def places(self) -> list[dict]:
         return self.db.query("SELECT * FROM places ORDER BY id")
@@ -367,7 +383,7 @@ class VehicleService:
         base = int(p["charging_s" if charging else "parked_s"])
         if not enabled:
             return base
-        hour = datetime.now(TZ).hour
+        hour = datetime.now(tz()).hour
         overnight = (hour >= 22 or hour < 7) and not charging and s["modes"].get("sentry") is not True
         home = overnight and (self.automations.remembered_place(vid, s) or {}).get("kind") == "home"
         return min(base, 600 if home else 300)
@@ -612,21 +628,21 @@ class VehicleService:
         soc, limit = s["battery"]["soc"], s["charging"]["limit"]
         if (rule and plan.get("active") and plan.get("start") and plan.get("end") and s["charging"]["plugged"] is True
                 and s["charging"]["state"] in ("plugged", "complete", "charging") and soc is not None and limit is not None):
-            lt = datetime.fromtimestamp(now, TZ)
+            lt = datetime.fromtimestamp(now, tz())
             sh, sm = (int(x) for x in str(plan["start"]).split(":")[:2])  # "HH:MM" or "HH:MM:SS"
             eh, em = (int(x) for x in str(plan["end"]).split(":")[:2])
             grace = int(rule["params"].get("grace_min", 20))
             # The window opened at today's start time if that moment has passed, else at yesterday's
             # (by the clock, not the wall-clock minute, so a repeated hour when clocks go back is handled).
             start_day = lt.date()
-            window_start = datetime(start_day.year, start_day.month, start_day.day, sh, sm, tzinfo=TZ).timestamp()
+            window_start = datetime(start_day.year, start_day.month, start_day.day, sh, sm, tzinfo=tz()).timestamp()
             if window_start > now:
                 start_day -= timedelta(days=1)
-                window_start = datetime(start_day.year, start_day.month, start_day.day, sh, sm, tzinfo=TZ).timestamp()
+                window_start = datetime(start_day.year, start_day.month, start_day.day, sh, sm, tzinfo=tz()).timestamp()
             # The window ends at its own wall-clock end time (the next day if it crosses midnight), so a clock
             # change inside the window does not move the end; inside is then judged by real time.
             end_day = start_day + timedelta(days=1) if eh * 60 + em <= sh * 60 + sm else start_day
-            window_end = datetime(end_day.year, end_day.month, end_day.day, eh, em, tzinfo=TZ).timestamp()
+            window_end = datetime(end_day.year, end_day.month, end_day.day, eh, em, tzinfo=tz()).timestamp()
             inside = window_start + grace * 60 <= now < window_end
             # Charging seen in this window (even if it has paused since) is not "did not start":
             # a start detected in the window, or a charge session that overlaps it.

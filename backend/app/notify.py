@@ -15,15 +15,14 @@ import threading
 import time
 from datetime import date, datetime, timedelta
 from typing import Any
-from zoneinfo import ZoneInfo
 
 import httpx
 
 from .crypto import SecretStore
 from .db import Database
+from .localtime import tz
 
 log = logging.getLogger(__name__)
-TZ = ZoneInfo("Australia/Sydney")
 
 # kind -> metadata. `events` lists activity events that trigger the rule.
 # Rules with no events are evaluated by the poller each cycle (condition rules).
@@ -98,7 +97,7 @@ def list_rules(db: Database) -> list[dict]:
 def in_quiet_hours(quiet: dict, ts: float | None = None) -> bool:
     if not quiet.get("enabled"):
         return False
-    lt = datetime.fromtimestamp(ts or time.time(), TZ)
+    lt = datetime.fromtimestamp(ts or time.time(), tz())
     m = lt.hour * 60 + lt.minute
     sh, sm = (int(x) for x in quiet.get("start", "22:00").split(":"))
     eh, em = (int(x) for x in quiet.get("end", "07:00").split(":"))
@@ -113,8 +112,8 @@ def _last_quiet_end(quiet: dict, ts: float) -> tuple[float, float]:
     h, m = (int(x) for x in quiet.get("end", "07:00").split(":"))
 
     def at(d: date) -> float:
-        return datetime(d.year, d.month, d.day, h, m, tzinfo=TZ).timestamp()
-    day = datetime.fromtimestamp(ts, TZ).date()
+        return datetime(d.year, d.month, d.day, h, m, tzinfo=tz()).timestamp()
+    day = datetime.fromtimestamp(ts, tz()).date()
     if at(day) > ts:
         day -= timedelta(days=1)
     return at(day), at(day - timedelta(days=1))
@@ -128,7 +127,7 @@ def _summary_body(rows: list[dict]) -> str:
     lines = []
     for (_, title), (first, n) in list(seen.items())[:SUMMARY_LINES]:
         short = f"{title[:97]}..." if len(title) > 100 else title
-        lines.append(f"{datetime.fromtimestamp(first, TZ):%H:%M} {short}" + (f" ({n} times)" if n > 1 else ""))
+        lines.append(f"{datetime.fromtimestamp(first, tz()):%H:%M} {short}" + (f" ({n} times)" if n > 1 else ""))
     if len(seen) > SUMMARY_LINES:
         lines.append(f"and {len(seen) - SUMMARY_LINES} more in Activity")
     return "\n".join(lines)

@@ -57,10 +57,11 @@ export type StateResponse = {
   pending_command: Command | null;
   connection: { last_poll_ok_at: number | null; last_poll_error: string; consecutive_failures: number; auth_paused_until: number | null; synthetic: boolean; configured: boolean };
   poll_interval_s: number;
+  timezone?: string;
   trips_available?: boolean;
 };
 
-export type Me = { id: number; email: string; name: string; role: 'viewer' | 'operator' | 'admin'; can_view_location: boolean; can_control: boolean; is_admin: boolean; two_factor: boolean; csrf: string };
+export type Me = { id: number; email: string; name: string; role: 'viewer' | 'operator' | 'admin'; can_view_location: boolean; can_control: boolean; is_admin: boolean; two_factor: boolean; csrf: string; timezone?: string; timezone_new?: boolean };
 
 export type Bootstrap = { app_name: string; version: string; mode: 'demo' | 'live'; synthetic: boolean; needs_setup: boolean; demo_login: boolean; secret_key_from_file: boolean; access?: boolean };
 

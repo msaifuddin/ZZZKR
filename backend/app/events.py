@@ -9,9 +9,10 @@ from __future__ import annotations
 
 import math
 from datetime import datetime
-from zoneinfo import ZoneInfo
 from dataclasses import dataclass, field
 from typing import Any
+
+from .localtime import tz
 
 POS_NAMES = {"fl": "front left", "fr": "front right", "rl": "rear left", "rr": "rear right"}
 
@@ -36,7 +37,6 @@ def match_place(lat: float | None, lon: float | None, places: list[dict], hyster
     return best
 
 
-LOCAL_TZ = ZoneInfo("Australia/Sydney")
 
 
 def stopped_by_schedule(state: dict) -> bool:
@@ -57,7 +57,7 @@ def stopped_by_schedule(state: dict) -> bool:
     ts = state.get("reported_at") or state.get("fetched_at")
     if not ts:
         return False
-    now = datetime.fromtimestamp(ts, LOCAL_TZ)
+    now = datetime.fromtimestamp(ts, tz())
     minutes = (now.hour * 60 + now.minute) - (hh * 60 + mm)
     minutes = (minutes + 720) % 1440 - 720  # wrap around midnight
     return -10 <= minutes <= 20

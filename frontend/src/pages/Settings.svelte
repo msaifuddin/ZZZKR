@@ -8,6 +8,8 @@
   import { link, router } from '../lib/router.svelte';
   import { del, get, patch, post, put } from '../lib/api';
   import { fmtDateTime, fmtAge } from '../lib/format';
+  import { zoneChoices, zoneCity } from '../lib/timezone';
+  import { zone } from '../lib/zone.svelte';
 
   const isAdmin = $derived(!!app.me?.is_admin);
   // Behind Cloudflare Access there are no ZZZKR accounts: Access is the sign-in.
@@ -89,6 +91,12 @@
     app.prefs.theme = t as any;
     app.applyTheme();
     await put('/api/ui-prefs', app.prefs).catch(() => {});
+  }
+  const zones = $derived(zoneChoices([zone.name, app.deviceZone]));
+  async function pickZone(e: Event & { currentTarget: HTMLSelectElement }) {
+    const box = e.currentTarget;
+    if (await app.setZone(box.value)) app.keepZone(); // chosen on purpose: do not ask about it on this device
+    else box.value = zone.name;
   }
   async function toggleShortcut(k: string) {
     const cur = savedShortcuts.filter((x) => SHORTCUTS.some(([key]) => key === x));
@@ -464,6 +472,16 @@
           <Segmented value={app.prefs.theme} onchange={setTheme} options={[{ value: 'system', label: 'System' }, { value: 'dark', label: 'Dark' }, { value: 'light', label: 'Light' }]} label="Theme" /></div>
       </section>
       <section class="card">
+        <h2 class="h3">Time zone</h2>
+        <p class="hint">Used everywhere in ZZZKR: schedules, quiet hours, tariff periods, charts and alerts. Daylight saving is included.</p>
+        <div class="field">
+          <select id="tz" class="input" aria-label="Time zone" value={zone.name} disabled={!isAdmin} onchange={pickZone}>
+            <optgroup label="Australia">{#each zones.australia as z (z)}<option value={z}>{zoneCity(z)}</option>{/each}</optgroup>
+            <optgroup label="Other">{#each zones.other as z (z)}<option value={z}>{z.replace(/_/g, ' ')}</option>{/each}</optgroup>
+          </select></div>
+        {#if app.zoneDiffers && isAdmin}<button class="btn sm" style="margin-top:10px" onclick={() => app.setZone(app.deviceZone)}>Use this device's time zone ({zoneCity(app.deviceZone)})</button>{/if}
+      </section>
+      <section class="card">
         <h2 class="h3">Home quick actions</h2>
         <p class="hint">Up to six low-risk commands. Unlock and openings are never shortcuts; they stay on the Controls page with confirmation. Windows are status only.</p>
         <div class="chips">
@@ -511,8 +529,8 @@
           <p class="hint">Alerts are suppressed during quiet hours (logged, not sent one by one later) unless a rule is set to break through.</p>
           <div class="line"><span>Enabled</span><Toggle checked={st.quiet_hours.enabled} onchange={(v) => save('/api/notifications/quiet', { ...st.quiet_hours, enabled: v })} label="Quiet hours" /></div>
           <div class="grid-2">
-            <div class="field"><label for="qs">From</label><input id="qs" class="input" type="time" bind:value={st.quiet_hours.start} /></div>
-            <div class="field"><label for="qe">Until</label><input id="qe" class="input" type="time" bind:value={st.quiet_hours.end} /></div>
+            <div class="field"><label for="qs">From{app.zoneNote}</label><input id="qs" class="input" type="time" bind:value={st.quiet_hours.start} /></div>
+            <div class="field"><label for="qe">Until{app.zoneNote}</label><input id="qe" class="input" type="time" bind:value={st.quiet_hours.end} /></div>
           </div>
           <button class="btn sm" style="margin-top:10px" onclick={() => save('/api/notifications/quiet', st.quiet_hours)}>Save</button>
           <div class="line last"><span>Morning summary<span class="hint block">When quiet hours end, send one message listing the alerts they held back. Nothing is sent if there were none.</span></span>
@@ -614,7 +632,7 @@
     {:else if tab === 'tariffs' && tariffs}
       <section class="card">
         <h2 class="h3">Home electricity</h2>
-        <p class="hint">Used to estimate the cost of charging at the place marked Home. Rates in AUD per kWh including GST.</p>
+        <p class="hint">Used to estimate the cost of charging at the place marked Home. Rates in AUD per kWh including GST. Periods are in {zoneCity(zone.name)} time.</p>
         <div class="line"><span>Tariff type</span><Segmented bind:value={tariffs.home.mode} options={[{ value: 'tou', label: 'Time of use' }, { value: 'flat', label: 'Flat rate' }]} label="Tariff type" /></div>
         {#if tariffs.home.mode === 'flat'}
           <div class="field"><label for="fr">Rate ($/kWh)</label><input id="fr" class="input" type="number" step="0.01" min="0" bind:value={tariffs.home.flat_rate} /></div>
@@ -848,7 +866,7 @@
       <section class="card">
         <h2 class="h3">ZZZKR {app.boot?.version}</h2>
         <p class="small muted">A self-hosted app for a Zeekr 7X. Independent project; not made, endorsed or supported by Zeekr or Geely. It talks to the same cloud API the official app uses, through the open-source zeekr_ev_api library.</p>
-        <p class="small muted">Mode: <b>{app.boot?.mode}</b>. Times are shown in Australia/Sydney.</p>
+        <p class="small muted">Mode: <b>{app.boot?.mode}</b>. Times are shown in {zoneCity(zone.name)} time.</p>
       </section>
       <section class="card">
         <h2 class="h3">Open-source credits</h2>

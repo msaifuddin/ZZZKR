@@ -6,8 +6,9 @@
   import StateToggle from '../components/StateToggle.svelte';
   import Schedules from '../components/Schedules.svelte';
   import { app } from '../lib/store.svelte';
+  import { zone } from '../lib/zone.svelte';
   import { link } from '../lib/router.svelte';
-  import { asOf, fmtDateTime, fmtAge, sydneyInput, sydneyToMs } from '../lib/format';
+  import { asOf, fmtDateTime, fmtAge, localInput, localToMs } from '../lib/format';
   import { positionsSummary } from '../lib/vehicleSummary';
   import type { CommandSpec } from '../lib/types';
 
@@ -40,10 +41,10 @@
   let seenTravel = '';
   $effect(() => {
     const tp = s?.schedules.travel_plan;
-    const key = tp ? `${tp.active}|${tp.scheduled_at}|${tp.ac}|${tp.steering_heat}` : '';
+    const key = tp ? `${tp.active}|${tp.scheduled_at}|${tp.ac}|${tp.steering_heat}|${zone.name}` : '';
     if (key === seenTravel) return;
     seenTravel = key;
-    if (tp?.active && tp.scheduled_at) departAt = sydneyInput(tp.scheduled_at);
+    if (tp?.active && tp.scheduled_at) departAt = localInput(tp.scheduled_at);
     if (tp?.ac != null) departAc = tp.ac;
     if (tp?.steering_heat != null) departWheel = tp.steering_heat;
   });
@@ -58,8 +59,8 @@
   }
   function sendDepart() {
     if (!departAt) return app.toast('Pick a departure time first.', 'warn');
-    const ms = sydneyToMs(departAt); // the picker shows Sydney time, whatever the browser's time zone
-    if (Number.isNaN(ms)) return app.toast('That time does not exist in Sydney (the clocks go forward then). Pick another time.', 'warn');
+    const ms = localToMs(departAt); // in the app's time zone, whatever the browser's own
+    if (Number.isNaN(ms)) return app.toast('That time does not exist (the clocks go forward then). Pick another time.', 'warn');
     if (ms < Date.now() + 5 * 60000) return app.toast('Departure must be at least 5 minutes from now.', 'warn');
     app.send('depart_at', { enabled: true, depart_at_ms: ms, ac: departAc, steering_heat: departWheel }, 'Set departure air conditioning');
   }
@@ -166,7 +167,7 @@
       {#if s?.schedules.travel_plan.active != null}<span class="pill {s.schedules.travel_plan.active ? 'info' : ''}">{s.schedules.travel_plan.active ? `Set for ${fmtDateTime(s.schedules.travel_plan.scheduled_at)}` : 'Not set'}</span>{/if}
     </div>
     <p class="small muted" style="margin-top:0">The car's own departure timer gets the cabin ready by this time.</p>
-    <div class="field"><label for="dep">Ready at (Sydney time)</label><input id="dep" class="input" type="datetime-local" bind:value={departAt} /></div>
+    <div class="field"><label for="dep">Ready at{app.zoneNote}</label><input id="dep" class="input" type="datetime-local" bind:value={departAt} /></div>
     <div class="line"><div class="lt">Include air conditioning</div><Toggle bind:checked={departAc} label="Include air conditioning" /></div>
     <div class="line"><div class="lt">Include steering wheel heat</div><Toggle bind:checked={departWheel} label="Include steering wheel heat" /></div>
     {#if s?.schedules.travel_plan.active != null}

@@ -8,6 +8,7 @@
   import { app } from '../lib/store.svelte';
   import { get, patch } from '../lib/api';
   import { fmtAUD, fmtDate, fmtDateTime, fmtDuration, fmtNum, fmtTime } from '../lib/format';
+  import { zone } from '../lib/zone.svelte';
   import type { ChargeSession } from '../lib/types';
 
   let range = $state('30d');
@@ -63,6 +64,7 @@
     void range;
     void app.vehicleId;
     void tripsOn;
+    void zone.name; // daily totals are grouped by local date
     load();
   });
 

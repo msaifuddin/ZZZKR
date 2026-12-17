@@ -7,6 +7,8 @@
   import Fresh from './components/Fresh.svelte';
   import { app } from './lib/store.svelte';
   import { link, router } from './lib/router.svelte';
+  import { zoneCity } from './lib/timezone';
+  import { zone } from './lib/zone.svelte';
   import Home from './pages/Home.svelte';
   import Controls from './pages/Controls.svelte';
   import Energy from './pages/Energy.svelte';
@@ -111,6 +113,13 @@
       {#if !app.online}
         <div class="banner warn"><Icon name="cloud" size={16} />You are offline. Showing the last data this device received.</div>
       {/if}
+      {#if app.askZone}
+        <div class="banner info zone" role="region" aria-label="Time zone">
+          <Icon name="info" size={16} /><span class="txt">This device is on {zoneCity(app.deviceZone)} time, but ZZZKR uses {zoneCity(zone.name)} time.</span>
+          <span class="acts"><button class="btn sm" onclick={() => app.setZone(app.deviceZone)}>Switch to {zoneCity(app.deviceZone)}</button>
+            <button class="btn sm ghost" onclick={() => app.keepZone()}>Keep {zoneCity(zone.name)}</button></span>
+        </div>
+      {/if}
       <main class="content">
         {#key page}
           <div class="enter">
@@ -153,7 +162,10 @@
   /* --dock-h: height of the open command dock (set by CommandDock), so it never covers the last controls. */
   .content { padding: 14px 16px calc(var(--nav-h) + 28px + var(--dock-h, 0px) + env(safe-area-inset-bottom)); max-width: 1320px; margin: 0 auto; }
   .banner { display: flex; align-items: center; gap: 8px; padding: 9px 16px; font-size: 13px; font-weight: 520; }
-  .banner.demo { background: var(--info-soft); color: var(--info); }
+  .banner.zone { flex-wrap: wrap; }
+  .banner.zone .txt { flex: 1 1 240px; min-width: 0; }
+  .banner.zone .acts { display: flex; gap: 8px; flex-wrap: wrap; margin-left: auto; }
+  .banner.demo, .banner.info { background: var(--info-soft); color: var(--info); }
   .banner.warn { background: var(--warning-soft); color: var(--warning); }
   :global(:root[data-theme='light']) .banner.warn { color: #7a5000; }
   .banner a { color: inherit; text-decoration: underline; }

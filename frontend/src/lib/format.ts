@@ -1,25 +1,40 @@
-// Australian English formatting: dd/mm/yyyy, 24-hour optional, AUD, Australia/Sydney.
-export const TZ = 'Australia/Sydney';
+// Australian English formatting: dd/mm/yyyy, 24-hour optional, AUD, in the app's saved time zone.
+import { msToWall, wallToMs } from './timezone';
+import { zone } from './zone.svelte';
+
 const LOCALE = 'en-AU';
 
-const dateFmt = new Intl.DateTimeFormat(LOCALE, { timeZone: TZ, day: '2-digit', month: '2-digit', year: 'numeric' });
-const timeFmt = new Intl.DateTimeFormat(LOCALE, { timeZone: TZ, hour: 'numeric', minute: '2-digit', hour12: true });
-const dayFmt = new Intl.DateTimeFormat(LOCALE, { timeZone: TZ, weekday: 'short', day: 'numeric', month: 'short' });
-const keyFmt = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' });
+/** A formatter for the current zone, built once per zone. */
+function zoned(locale: string, options: Intl.DateTimeFormatOptions) {
+  let made = '';
+  let f: Intl.DateTimeFormat;
+  return (ts: number): string => {
+    if (made !== zone.name) {
+      f = new Intl.DateTimeFormat(locale, { ...options, timeZone: zone.name });
+      made = zone.name;
+    }
+    return f.format(new Date(ts * 1000));
+  };
+}
+const dateFmt = zoned(LOCALE, { day: '2-digit', month: '2-digit', year: 'numeric' });
+const timeFmt = zoned(LOCALE, { hour: 'numeric', minute: '2-digit', hour12: true });
+const dayFmt = zoned(LOCALE, { weekday: 'short', day: 'numeric', month: 'short' });
+const keyFmt = zoned('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit' });
+const hhmmFmt = zoned(LOCALE, { hour: '2-digit', minute: '2-digit', hour12: false });
 const audFmt = new Intl.NumberFormat(LOCALE, { style: 'currency', currency: 'AUD' });
 
 export function fmtDate(ts: number | null | undefined): string {
   if (ts == null) return '-';
-  return dateFmt.format(new Date(ts * 1000));
+  return dateFmt(ts);
 }
 
 export function fmtTime(ts: number | null | undefined): string {
   if (ts == null) return '-';
-  return timeFmt.format(new Date(ts * 1000)).replace(' ', ' ').toLowerCase();
+  return timeFmt(ts).replace(' ', ' ').toLowerCase();
 }
 
 export function dayKey(ts: number): string {
-  return keyFmt.format(new Date(ts * 1000));
+  return keyFmt(ts);
 }
 
 /** "Today 3:42 pm", "Yesterday 9:10 am", or "12/11/2026 3:42 pm". */
@@ -32,7 +47,7 @@ export function fmtDateTime(ts: number | null | undefined, now: number = Date.no
 }
 
 export function fmtDay(ts: number): string {
-  return dayFmt.format(new Date(ts * 1000));
+  return dayFmt(ts);
 }
 
 export function fmtAge(seconds: number | null | undefined): string {
@@ -78,7 +93,7 @@ export function compact(v: number): string {
 }
 
 export function hhmm(ts: number): string {
-  return new Intl.DateTimeFormat(LOCALE, { timeZone: TZ, hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(ts * 1000));
+  return hhmmFmt(ts);
 }
 
 /** Seconds since a timestamp, using a server/client clock offset. */
@@ -110,26 +125,7 @@ export function asOf(ts: number | null | undefined, now: number, minAge = 1800):
   return dayKey(ts) === dayKey(now) ? `as of ${fmtTime(ts)}` : `as of ${fmtDateTime(ts, now)}`;
 }
 
-
-const partsFmt = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' });
-function sydneyOffsetMs(ms: number): number {
-  const p = Object.fromEntries(partsFmt.formatToParts(new Date(ms)).map((x) => [x.type, x.value]));
-  return Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second) - Math.floor(ms / 1000) * 1000;
-}
-
-/** Epoch ms for a "YYYY-MM-DDTHH:MM" wall-clock time in Sydney (whatever the browser's own time zone). */
-export function sydneyToMs(local: string): number {
-  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(local);
-  if (!m) return NaN;
-  const guess = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]);
-  const first = guess - sydneyOffsetMs(guess);
-  const ms = guess - sydneyOffsetMs(first);
-  // A time skipped when the clocks go forward does not exist: refuse it instead of moving it.
-  return ms + sydneyOffsetMs(ms) === guess ? ms : NaN;
-}
-
-/** "YYYY-MM-DDTHH:MM" in Sydney time for a datetime-local input. */
-export function sydneyInput(ts: number): string {
-  const p = Object.fromEntries(partsFmt.formatToParts(new Date(ts * 1000)).map((x) => [x.type, x.value]));
-  return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
-}
+/** Epoch ms for a "YYYY-MM-DDTHH:MM" wall-clock time in the app's time zone; NaN if the clocks skip it. */
+export const localToMs = (wall: string): number => wallToMs(zone.name, wall);
+/** "YYYY-MM-DDTHH:MM" in the app's time zone for a datetime-local input. */
+export const localInput = (ts: number): string => msToWall(zone.name, ts * 1000);

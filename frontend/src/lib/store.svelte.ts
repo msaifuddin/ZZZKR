@@ -1,6 +1,8 @@
-import { ApiError, get, post, setCsrf, setUnauthorisedHandler } from './api';
+import { ApiError, get, post, put, setCsrf, setUnauthorisedHandler } from './api';
 import { FINISHED, followCommand, isBusy, UNKNOWN, UNKNOWN_MESSAGE } from './commandPoll';
 import { router } from './router.svelte';
+import { deviceZone, sameClock, validZone, zoneCity } from './timezone';
+import { zone } from './zone.svelte';
 import type { Bootstrap, Command, CommandSpec, Me, StateResponse } from './types';
 
 type Toast = { id: number; kind: 'info' | 'good' | 'warn' | 'crit'; text: string };
@@ -27,6 +29,13 @@ class AppStore {
     this.tyreUnit = u;
     localStorage.setItem('tyre_unit', u);
   }
+  deviceZone = $state(deviceZone());
+  /** This device's clock differs from the app's (false when the browser does not say which zone it is in). */
+  zoneDiffers = $derived(!!this.deviceZone && !sameClock(this.deviceZone, zone.name));
+  /** " (Perth time)" beside a time someone types, unless it is simply this device's own time. */
+  zoneNote = $derived(this.deviceZone && !this.zoneDiffers ? '' : ` (${zoneCity(zone.name)} time)`);
+  private zoneKept = $state(localStorage.getItem('zone_kept') ?? '');
+  askZone = $derived(!!this.me?.is_admin && this.zoneDiffers && this.zoneKept !== `${this.deviceZone}|${zone.name}`);
   online = $state(navigator.onLine);
   clockOffset = 0; // server_time - client time
   private stateTimer: number | undefined;
@@ -40,7 +49,9 @@ class AppStore {
     window.addEventListener('online', () => { this.online = true; this.refreshState(); });
     window.addEventListener('offline', () => (this.online = false));
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible') this.refreshState();
+      if (document.visibilityState !== 'visible') return;
+      this.deviceZone = deviceZone(); // it changes when travelling
+      this.refreshState();
     });
     setUnauthorisedHandler(() => {
       if (this.me) {
@@ -97,6 +108,9 @@ class AppStore {
   async afterLogin(me: Me) {
     this.me = me;
     setCsrf(me.csrf);
+    this.useZone(me.timezone);
+    // A new install takes this device's zone; an existing one only changes when the person says so.
+    if (me.timezone_new && me.is_admin && this.deviceZone) await this.saveZone(this.deviceZone).catch(() => {});
     try {
       const p = await get<UiPrefs>('/api/ui-prefs');
       this.prefs = { ...p, theme: (localStorage.getItem('theme') as UiPrefs['theme']) ?? p.theme };
@@ -104,6 +118,31 @@ class AppStore {
     } catch { /* defaults */ }
     await this.loadVehicles();
     if (router.path === '/login' || router.path === '/setup') router.go('/', true);
+  }
+
+  private useZone(name: string | undefined) {
+    if (name && validZone(name)) zone.name = name; // an old browser may not know a new zone
+  }
+  private async saveZone(name: string) {
+    this.stateSeq++; // an answer already on its way has the old zone
+    const r = await put<{ timezone: string }>('/api/settings/timezone', { timezone: name });
+    this.stateSeq++;
+    this.useZone(r.timezone);
+  }
+  async setZone(name: string): Promise<boolean> {
+    try {
+      await this.saveZone(name);
+      this.toast(`ZZZKR now uses ${zoneCity(zone.name)} time.`, 'good');
+      return true;
+    } catch (e) {
+      this.toast((e as Error).message, 'crit');
+      return false;
+    }
+  }
+  /** "Keep": do not ask again for this pair of zones on this device. */
+  keepZone() {
+    this.zoneKept = `${this.deviceZone}|${zone.name}`;
+    localStorage.setItem('zone_kept', this.zoneKept);
   }
 
   async loadVehicles() {
@@ -136,6 +175,7 @@ class AppStore {
       const d = await get<StateResponse>(`/api/vehicles/${this.vehicleId}/state`);
       if (mine !== this.stateSeq) return;
       this.data = d;
+      this.useZone(d.timezone);
       this.loadError = '';
       if (d.state) this.clockOffset = d.state.server_time - Date.now() / 1000;
       if (d.pending_command && !this.active && d.pending_command.id !== this.unknownId) this.track(d.pending_command);

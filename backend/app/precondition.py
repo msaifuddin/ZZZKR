@@ -15,7 +15,7 @@ Safety rules:
 - Never starts late: if the start window (10 minutes) has passed, the run is
   recorded as missed instead of heating or cooling a cabin nobody is waiting for.
 - Never runs twice for the same day; "skip next" skips exactly one run.
-- Times follow Australia/Sydney, including daylight saving changes.
+- Times follow the time zone chosen in Settings, including daylight saving changes.
 """
 
 from __future__ import annotations
@@ -26,12 +26,11 @@ import threading
 import time
 from datetime import datetime, timedelta
 from typing import Any
-from zoneinfo import ZoneInfo
 
+from .localtime import tz
 from .security import SessionUser
 
 log = logging.getLogger(__name__)
-TZ = ZoneInfo("Australia/Sydney")
 WINDOW_S = 10 * 60
 DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
 
@@ -87,14 +86,14 @@ def validate(raw: dict) -> dict:
 def start_time(sched: dict, day: datetime) -> float:
     """Epoch seconds the climate should start on a given local date."""
     h, m = (int(x) for x in sched["ready_at"].split(":"))
-    ready = datetime(day.year, day.month, day.day, h, m, tzinfo=TZ)
+    ready = datetime(day.year, day.month, day.day, h, m, tzinfo=tz())
     return ready.timestamp() - sched["lead_min"] * 60  # elapsed minutes, so a clock change in between is handled
 
 
 def next_runs(sched: dict, now: float, count: int = 1) -> list[float]:
     """Upcoming start times (epoch seconds), in order."""
     out = []
-    base = datetime.fromtimestamp(now, TZ)
+    base = datetime.fromtimestamp(now, tz())
     for i in range(-1, 15):
         d = base + timedelta(days=i)
         if DAYS[d.weekday()] not in sched["days"]:
@@ -144,6 +143,12 @@ class Preconditioner:
         self.db.set_setting(f"precondition:{vid}", clean)
         return clean
 
+    def start_again_from(self, vid: int, now: float) -> None:
+        """The time zone changed, so every start moved: starts before now were not missed, they never applied."""
+        items = self.schedules(vid)
+        if items:
+            self.db.set_setting(f"precondition:{vid}", [{**s, "active_from": now} for s in items])
+
     def _runs(self, vid: int) -> dict:
         return self.db.get_setting(f"precondition_runs:{vid}", {}) or {}
 
@@ -175,7 +180,7 @@ class Preconditioner:
         for sched in self.schedules(vid):
             if not sched.get("enabled"):
                 continue
-            today = datetime.fromtimestamp(now, TZ)
+            today = datetime.fromtimestamp(now, tz())
             # Ready dates around today: a start can fall on the evening before its ready date.
             for d in (today + timedelta(days=1), today, today - timedelta(days=1)):
                 if DAYS[d.weekday()] not in sched["days"]:
@@ -367,7 +372,7 @@ class Preconditioner:
         for s in self.schedules(vid):
             # A run that already happened (or was skipped) today is not shown as "next".
             nxt = [t for t in (next_runs(s, now, 2) if s["enabled"] else [])
-                   if f"{s['id']}:{datetime.fromtimestamp(t + s['lead_min'] * 60, TZ).date().isoformat()}" not in runs][:1]
+                   if f"{s['id']}:{datetime.fromtimestamp(t + s['lead_min'] * 60, tz()).date().isoformat()}" not in runs][:1]
             last = max(((k, v) for k, v in runs.items() if k.startswith(s["id"] + ":")), key=lambda kv: kv[1].get("at", 0), default=None)
             items.append({**s, "next_start": nxt[0] if nxt else None,
                           "next_ready": (nxt[0] + s["lead_min"] * 60) if nxt else None,

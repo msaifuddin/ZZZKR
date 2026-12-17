@@ -5,3 +5,4 @@ httpx==0.28.1
 pywebpush==2.0.3
 zeekr_ev_api==0.1.15
 segno==1.6.6
+tzdata==2026.6

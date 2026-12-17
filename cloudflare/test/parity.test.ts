@@ -10,6 +10,7 @@ import { CATALOG, CommandError } from "../src/commands";
 import { detect, stoppedBySchedule } from "../src/events";
 import { normalise, telemetryRow } from "../src/normalize";
 import { inQuietHours } from "../src/notify";
+import { useTimeZone } from "../src/util";
 import { fileURLToPath } from "node:url";
 
 const load = (f: string) => (existsSync(f) ? JSON.parse(readFileSync(f, "utf8")) : []);
@@ -60,6 +61,7 @@ describe.skipIf(pythonCalls.length === 0)("parity with the Python implementation
       const failures: string[] = [];
       for (const c of list) {
         let got: any;
+        useTimeZone(c.tz); // the zone the Python call ran in (the default when not recorded)
         if (fn === "verify") got = CATALOG[c.id].verify!(c.args[0], c.args[1]);
         else if (fn === "build") {
           const p = JSON.parse(JSON.stringify(c.args[0]));
@@ -82,6 +84,7 @@ describe.skipIf(pythonCalls.length === 0)("parity with the Python implementation
         if (d) failures.push(d);
         if (failures.length > 5) break;
       }
+      useTimeZone(null);
       expect(failures, failures.join("\n")).toEqual([]);
     });
   }

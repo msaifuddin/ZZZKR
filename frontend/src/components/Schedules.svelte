@@ -5,6 +5,7 @@
   import { app } from '../lib/store.svelte';
   import { get, put } from '../lib/api';
   import { fmtDateTime } from '../lib/format';
+  import { zone } from '../lib/zone.svelte';
 
   type Sched = { id?: string; name: string; enabled: boolean; days: string[]; ready_at: string; temp: number; lead_min: number;
     duration_min: number; steering_heat: boolean; min_soc: number; skip_next: boolean; next_ready?: number | null;
@@ -38,6 +39,7 @@
   }
   $effect(() => {
     void app.vehicleId; // the vehicle may arrive after this card mounts
+    void zone.name; // a new time zone moves the next start
     load();
   });
   // Re-read the list so a new run and its result show without a reload (faster while one waits for the car).
@@ -148,7 +150,7 @@
       <div class="field"><span class="label">Days</span>
         <div class="days">{#each DAYS as [d, l]}<button type="button" class="day" class:on={editing.days.includes(d)} aria-pressed={editing.days.includes(d)} aria-label={DAY_NAMES[d]} onclick={() => toggleDay(d)}>{l}</button>{/each}</div></div>
       <div class="grid-2">
-        <div class="field"><label for="sr">Ready at</label><input id="sr" class="input" type="time" bind:value={editing.ready_at} /></div>
+        <div class="field"><label for="sr">Ready at{app.zoneNote}</label><input id="sr" class="input" type="time" bind:value={editing.ready_at} /></div>
         <div class="field"><label for="st">Temperature (°C)</label><input id="st" class="input" type="number" min="16" max="30" bind:value={editing.temp} /></div>
         <div class="field"><label for="sl">Start this many minutes before</label>
           <select id="sl" class="input" bind:value={editing.lead_min}>{#each [5, 10, 15, 20, 30] as m}<option value={m}>{m} min</option>{/each}</select></div>

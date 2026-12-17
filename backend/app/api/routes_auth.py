@@ -8,6 +8,7 @@ import time
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
+from ..localtime import tz
 from ..security import SESSION_COOKIE, hash_password, validate_password_strength, verify_password
 from .deps import Ctx, client_ip, ctx, current_user
 
@@ -194,7 +195,8 @@ def logout(response: Response, request: Request, c: Ctx = Depends(ctx)):
 
 @router.get("/auth/me")
 def me(user=Depends(current_user), c: Ctx = Depends(ctx)):
-    return {**user.public(), "two_factor": c.twofactor.enabled(user.id), "csrf": user.csrf}
+    return {**user.public(), "two_factor": c.twofactor.enabled(user.id), "csrf": user.csrf,
+            "timezone": tz().key, "timezone_new": c.service.timezone_new()}
 
 
 # -- two-step sign-in -----------------------------------------------------------------

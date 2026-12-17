@@ -1,12 +1,13 @@
-import { describe, expect, it } from 'vitest';
-import { asOf, fmtAUD, fmtDate, fmtDateTime, fmtAge, fmtDuration, fmtMinutes, freshnessLevel, compact } from './format';
+import { afterEach, describe, expect, it } from 'vitest';
+import { asOf, fmtAUD, fmtDate, fmtDateTime, fmtAge, fmtDuration, fmtMinutes, freshnessLevel, compact, dayKey, hhmm, localInput, localToMs } from './format';
+import { zone } from './zone.svelte';
 import { chargeText, lockText, openings } from './labels';
 
 // 20/11/2026 01:30 in Sydney (AEDT, UTC+11) = 19/11/2026 14:30 UTC
 const T = Date.UTC(2026, 10, 19, 14, 30) / 1000;
 
 describe('Australian formatting', () => {
-  it('formats dates as dd/mm/yyyy in Australia/Sydney', () => {
+  it('formats dates as dd/mm/yyyy in the default zone, Australia/Sydney', () => {
     expect(fmtDate(T)).toBe('20/11/2026');
   });
   it('labels today and yesterday', () => {
@@ -54,16 +55,21 @@ describe('labels never invent state', () => {
   });
 });
 
-import { sydneyToMs } from './format';
-describe('sydneyToMs', () => {
-  it('reads the time as Sydney time in summer and winter', () => {
-    expect(sydneyToMs('2026-12-01T07:30')).toBe(Date.UTC(2026, 10, 30, 20, 30)); // AEDT +11
-    expect(sydneyToMs('2026-07-01T07:30')).toBe(Date.UTC(2026, 5, 30, 21, 30));  // AEST +10
+describe('the time zone', () => {
+  afterEach(() => { zone.name = 'Australia/Sydney'; });
+  it('reads typed times in summer and winter', () => {
+    expect(localToMs('2026-12-01T07:30')).toBe(Date.UTC(2026, 10, 30, 20, 30)); // AEDT +11
+    expect(localToMs('2026-07-01T07:30')).toBe(Date.UTC(2026, 5, 30, 21, 30));  // AEST +10
   });
-});
-
-describe('sydneyToMs at a clock change', () => {
   it('refuses a time skipped when the clocks go forward', () => {
-    expect(Number.isNaN(sydneyToMs('2027-10-03T02:30'))).toBe(true);
+    expect(Number.isNaN(localToMs('2027-10-03T02:30'))).toBe(true);
+  });
+  it('changes every formatted time, and typed times, at once', () => {
+    zone.name = 'Australia/Perth'; // UTC+8
+    expect(fmtDate(T)).toBe('19/11/2026');
+    expect(hhmm(T)).toBe('22:30');
+    expect(dayKey(T)).toBe('2026-11-19');
+    expect(localToMs('2026-12-01T07:30')).toBe(Date.UTC(2026, 10, 30, 23, 30));
+    expect(localInput(T)).toBe('2026-11-19T22:30');
   });
 });

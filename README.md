@@ -1,6 +1,6 @@
 # ZZZKR
 
-<img src="frontend/public/icons/icon-192.png" alt="ZZZKR logo: a silver Z in a silver frame on black" width="120" height="120">
+![ZZZKR Home on a laptop and on a phone](docs/screenshots/mockup-home.png)
 
 A web app for the Zeekr 7X that runs on Cloudflare's free plan: live status,
 remote controls, charging history and costs, location, vehicle health, alerts
@@ -26,10 +26,7 @@ example Home Assistant with a Zeekr integration), or a paid subscription.
 ZZZKR runs entirely on a free Cloudflare account: no server to buy, set up or
 keep on, nothing to pay, and it keeps working when your own computer is off.
 
-| Phone | Desktop |
-|---|---|
-| ![Home on a phone](docs/screenshots/home-mobile.png) | ![Home on desktop](docs/screenshots/home-desktop.png) |
-| ![Controls on a phone](docs/screenshots/controls-mobile.png) | ![Energy and charging costs](docs/screenshots/energy-desktop.png) |
+![Energy and charging costs on a laptop, and Controls on a phone](docs/screenshots/mockup-energy-controls.png)
 
 Screenshots use the built-in demo with made-up data. More in
 [docs/USAGE.md](docs/USAGE.md).
@@ -70,6 +67,8 @@ Screenshots use the built-in demo with made-up data. More in
   home, and a reminder when the car stops reporting before Sentry is on, for
   example in an underground car park) and **weekly air conditioning
   prestart**.
+- **Time zone**: taken from your browser, with daylight saving, and changeable
+  in Settings.
 - **Backups**: encrypted daily backups to Cloudflare R2 that only your offline
   key can read, plus a download in the app.
 
@@ -279,9 +278,9 @@ From the repository folder:
 ```
 
 The Cloudflare tests check request signing against `zeekr_ev_api` byte for
-byte, Web Push encryption and Sydney time across daylight saving, and replay
-the calls the Python tests make to confirm both versions give the same
-results (that part runs once you have recorded those calls; see
+byte, Web Push encryption and local time across daylight saving in several
+time zones, and replay the calls the Python tests make to confirm both
+versions give the same results (that part runs once you have recorded those calls; see
 [cloudflare/README.md](cloudflare/README.md)).
 No test talks to the real Zeekr cloud.
 

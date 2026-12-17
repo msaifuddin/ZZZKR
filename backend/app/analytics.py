@@ -15,12 +15,11 @@ import json
 import time
 from datetime import datetime
 from typing import Any
-from zoneinfo import ZoneInfo
 
 from .db import Database
 from .events import haversine_m, match_place, stopped_by_schedule
+from .localtime import tz
 
-TZ = ZoneInfo("Australia/Sydney")
 
 DEFAULT_TARIFFS = {
     "currency": "AUD",
@@ -50,7 +49,7 @@ def rate_at(tariff: dict, ts: float) -> tuple[float, str]:
     """Return (rate per kWh, period name) for a home tariff at a time."""
     if tariff.get("mode") != "tou" or not tariff.get("periods"):
         return float(tariff.get("flat_rate", 0.0)), "Flat"
-    lt = datetime.fromtimestamp(ts, TZ)
+    lt = datetime.fromtimestamp(ts, tz())
     minute = lt.hour * 60 + lt.minute
     for p in tariff["periods"]:
         s, e = _minutes(p["start"]), _minutes(p["end"])
@@ -455,13 +454,13 @@ def daily_energy(db: Database, vehicle_id: int, since: float, until: float) -> l
     """Per-day driving distance/energy and charged energy, in local dates."""
     days: dict[str, dict] = {}
     for r in trip_rows(db, vehicle_id, since, until, include_location=False):  # cloud wins over a sampled copy
-        d = datetime.fromtimestamp(r["started_at"], TZ).strftime("%Y-%m-%d")
+        d = datetime.fromtimestamp(r["started_at"], tz()).strftime("%Y-%m-%d")
         e = days.setdefault(d, {"date": d, "distance_km": 0.0, "drive_kwh": 0.0, "charge_kwh": 0.0, "cost": 0.0})
         e["distance_km"] += r["distance_km"] or 0
         e["drive_kwh"] += r["energy_kwh"] or 0
     for r in db.query("SELECT started_at, energy_kwh, cost FROM charge_sessions WHERE vehicle_id = ? AND started_at BETWEEN ? AND ? AND status != 'active'",
                       (vehicle_id, since, until)):
-        d = datetime.fromtimestamp(r["started_at"], TZ).strftime("%Y-%m-%d")
+        d = datetime.fromtimestamp(r["started_at"], tz()).strftime("%Y-%m-%d")
         e = days.setdefault(d, {"date": d, "distance_km": 0.0, "drive_kwh": 0.0, "charge_kwh": 0.0, "cost": 0.0})
         e["charge_kwh"] += r["energy_kwh"] or 0
         e["cost"] += r["cost"] or 0

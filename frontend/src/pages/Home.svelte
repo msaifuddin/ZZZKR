@@ -9,6 +9,7 @@
   import { get } from '../lib/api';
   import { driveText } from '../lib/labels';
   import { asOf, fmtDateTime, fmtNum } from '../lib/format';
+  import { zone } from '../lib/zone.svelte';
   import type { EventRow, Place } from '../lib/types';
 
   const s = $derived(app.s);
@@ -21,6 +22,7 @@
   $effect(() => {
     const vid = app.vehicleId;
     if (vid == null) return;
+    void zone.name; // a new time zone moves the next start
     autoSentry=null;
     const loadPre = () => get(`/api/vehicles/${vid}/precondition`).then((r) => {
       if (vid !== app.vehicleId) return;

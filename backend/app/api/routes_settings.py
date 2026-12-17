@@ -15,6 +15,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from pydantic import BaseModel, Field, StrictBool
 from starlette.background import BackgroundTask
 
+from .. import localtime
 from ..adapters.base import AdapterError
 from ..adapters.zeekr_cloud import SECRET_KEYS
 from ..analytics import DEFAULT_TARIFFS
@@ -45,6 +46,10 @@ class PollingBody(BaseModel):
     slow_s: int | None = Field(default=None, ge=600, le=86400)
     modes_s: int | None = Field(default=None, ge=300, le=86400)
     trips_s: int | None = Field(default=None, ge=600, le=86400)
+
+
+class TimezoneBody(BaseModel):
+    timezone: str = Field(max_length=64)
 
 
 class TariffPeriod(BaseModel):
@@ -82,6 +87,7 @@ def get_settings(user=Depends(current_user), c: Ctx = Depends(ctx)):
         "polling_defaults": DEFAULT_POLLING,
         "tariffs": s.tariffs(),
         "quiet_hours": c.notifier.quiet(),
+        "timezone": localtime.tz().key,
         "channels": ch,
         "rules": list_rules(c.db),
         "mode": c.settings.mode,
@@ -106,6 +112,13 @@ def put_polling(body: PollingBody, user=Depends(require_role("admin")), c: Ctx =
     res = _merge(c, "polling", DEFAULT_POLLING, body)
     c.service.wake()
     return res
+
+
+@router.put("/api/settings/timezone")
+def put_timezone(body: TimezoneBody, user=Depends(require_role("admin")), c: Ctx = Depends(ctx)):
+    if localtime.parse(body.timezone) is None:
+        raise HTTPException(422, "Unknown time zone.")
+    return {"timezone": c.service.set_timezone(body.timezone)}
 
 
 @router.put("/api/settings/tariffs")

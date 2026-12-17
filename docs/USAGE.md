@@ -9,9 +9,17 @@ card shows how fresh its data is: a green dot is recent; hover or tap it for
 the exact time. **Refresh** (top right on Home) asks the cloud straight away.
 Values the car does not report are left out rather than guessed.
 
-All times (schedules, quiet hours, tariff periods) use Sydney
-time (Australia/Sydney, with daylight saving). Outside New South Wales,
-Victoria, Tasmania and the ACT, enter times in Sydney time.
+### Time zone
+
+A new install takes the time zone of the browser that opens it first. Every
+time in the app follows it, with daylight saving: schedules, quiet hours,
+tariff periods, charts, alerts and exports. Change it in
+**Settings > General > Time zone**.
+
+If you open ZZZKR on a device in another time zone, it asks whether to
+switch or keep the current one. It never switches by itself, so a trip
+interstate does not move your morning schedule. An install from before this
+setting stays on Sydney time until you choose.
 
 ## Home
 
@@ -202,7 +210,7 @@ stop away from saved places. Verify the mode yourself if coverage is poor.
 With Auto Sentry enabled, the app checks about every 30 seconds for up to
 three minutes after observed parking with Sentry off or a recent unlock.
 Driving defaults to one minute. Settled parking and charging generally use
-at most five minutes, or ten minutes at Home from 10 pm to 7 am Sydney time
+at most five minutes, or ten minutes at Home from 10 pm to 7 am
 when not charging and Sentry is off. Faster settings and error backoff can
 change these intervals. A short drive can still fall between checks.
 
@@ -223,7 +231,7 @@ are unchanged.
 
 ## Settings
 
-- **General**: theme, quick actions on Home.
+- **General**: theme, [time zone](#time-zone), quick actions on Home.
 - **Alerts**, **Automations**: above.
 - **Vehicle** lets an admin edit the name, usable battery capacity, exterior
   colour and polling intervals. Choose **Save vehicle** to apply the colour

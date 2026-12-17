@@ -12,6 +12,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, Field
 
 from .. import analytics
+from ..localtime import tz
 from ..service import CommandRejected
 from .deps import Ctx, ctx, current_user, require_role, vehicle_or_404
 
@@ -94,6 +95,7 @@ def state(vid: int, user=Depends(current_user), c: Ctx = Depends(ctx)):
         "connection": {k: c.service.connection()[k] for k in ("last_poll_ok_at", "last_poll_error", "consecutive_failures",
                                                               "auth_paused_until", "synthetic", "configured")},
         "poll_interval_s": c.service.interval_for(vid),
+        "timezone": tz().key,  # so a page left open follows a change made on another device
         # Shown only once the trip log has been read successfully, and hidden while Zeekr refuses it (079001).
         "trips_available": _trips_available(c.db.get_setting(f"trips_status:{vid}", None) or {}),
     }
@@ -390,8 +392,7 @@ def export(vid: int, kind: str, fmt: str, range: str = "all", include_location: 
         for col in TIME_COLS & set(r):
             if r[col] is not None:
                 from datetime import datetime
-                from zoneinfo import ZoneInfo
-                r[col + "_local"] = datetime.fromtimestamp(r[col], ZoneInfo("Australia/Sydney")).strftime("%d/%m/%Y %H:%M:%S")
+                r[col + "_local"] = datetime.fromtimestamp(r[col], tz()).strftime("%d/%m/%Y %H:%M:%S")
     stamp = time.strftime("%Y%m%d")
     synthetic = "-DEMO" if c.service.adapter.synthetic else ""
     filename = f"{kind}{synthetic}-{stamp}.{fmt}"

@@ -19,7 +19,7 @@ import { Database } from "./db";
 import { detect } from "./events";
 import { normalise, telemetryRow } from "./normalize";
 import { Notifier } from "./notify";
-import { addDays, deepCopy, Dict, fmt0, fromLocal, HttpError, isoDate, local, now } from "./util";
+import { addDays, deepCopy, Dict, fmt0, fromLocal, HttpError, isoDate, local, now, timeZone, useTimeZone } from "./util";
 
 export const DEFAULT_POLLING: Dict = { parked_s: 600, active_s: 120, charging_s: 600, driving_s: 60, slow_s: 21600, modes_s: 1800, trips_s: 3600, verify_interval_s: 6 };
 export const DEFAULT_PREFS: Dict = { store_location_history: true,
@@ -81,6 +81,7 @@ export class VehicleService {
   requestWake: (at: number) => void = () => {};
 
   constructor(public db: Database, public store: SecretStore, public crypto: Crypto, public adapter: CloudAdapter, public notifier: Notifier) {
+    useTimeZone(db.getSetting("timezone", null));
     this.charge = new ChargeTracker(db);
     this.sampled = new SampledTripTracker(db);
     this.rt = { ...deepCopy(RT_DEFAULT), ...db.getRuntime<Partial<Runtime>>("service", {}) };
@@ -105,6 +106,20 @@ export class VehicleService {
   polling(): Dict { return { ...DEFAULT_POLLING, ...(this.db.getSetting("polling", {}) || {}) }; }
   prefs(): Dict { return { ...DEFAULT_PREFS, ...(this.db.getSetting("prefs", {}) || {}) }; }
   tariffs(): Dict { return this.db.getSetting("tariffs", null) || DEFAULT_TARIFFS; }
+  /** Save the time zone and use it from now on for schedules, quiet hours, tariffs and dates. */
+  setTimeZone(name: string): string {
+    const before = timeZone();
+    this.db.setSetting("timezone", name);
+    const after = useTimeZone(name);
+    if (after !== before) {
+      const t = now();
+      for (const v of this.vehicles()) this.automations?.pre.startAgainFrom(v.id, t);
+      this.requestWake(t);
+    }
+    return after;
+  }
+  /** A new install (no zone saved, no car yet): the first browser can set the zone without asking. */
+  timeZoneNew(): boolean { return this.db.getSetting("timezone", null) === null && !this.vehicles().length; }
   places(): Dict[] { return this.db.query("SELECT * FROM places ORDER BY id"); }
 
   vehicles(): Dict[] { return this.db.query("SELECT id, vin_last4, display_name, model, colour, battery_kwh, active FROM vehicles WHERE active = 1 ORDER BY id"); }

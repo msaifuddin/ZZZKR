@@ -43,12 +43,29 @@ export class HttpError extends Error {
   }
 }
 
-// ---------------------------------------------------------------- Australia/Sydney time
-const TZ = "Australia/Sydney";
-const partsFmt = new Intl.DateTimeFormat("en-AU", {
-  timeZone: TZ, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit",
+// ---------------------------------------------------------------- local time
+// Schedules, quiet hours and tariffs run here with no browser open, so the time zone is a saved
+// setting that the browser supplies. Until then it is Australia/Sydney.
+export const DEFAULT_TZ = "Australia/Sydney";
+const formatter = (timeZone: string) => new Intl.DateTimeFormat("en-AU", {
+  timeZone, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit",
   hour: "2-digit", minute: "2-digit", second: "2-digit", weekday: "short",
 });
+let zone = DEFAULT_TZ;
+let partsFmt = formatter(zone);
+
+/** IANA names only ("Australia/Perth", "UTC"): no bare offsets such as "+10:00". */
+export function validTimeZone(name: unknown): name is string {
+  if (typeof name !== "string" || name.length > 64 || !/^(UTC|[A-Za-z][A-Za-z0-9_+-]*(\/[A-Za-z0-9_+-]+)+)$/.test(name)) return false;
+  try { formatter(name); return true; } catch { return false; }
+}
+export const timeZone = () => zone;
+/** Work in this zone from now on (the default if the name is not valid). Returns the zone in use. */
+export function useTimeZone(name: unknown): string {
+  const next = validTimeZone(name) ? name : DEFAULT_TZ;
+  if (next !== zone) { zone = next; partsFmt = formatter(zone); offsetCache.clear(); }
+  return zone;
+}
 
 export interface LocalParts { year: number; month: number; day: number; hour: number; minute: number; second: number; weekday: number }
 
@@ -59,31 +76,41 @@ function localSlow(ts: number): LocalParts {
   return { year: +p.year, month: +p.month, day: +p.day, hour: +p.hour, minute: +p.minute, second: +p.second, weekday: wd };
 }
 
-// The UTC offset only changes on whole hours (daylight saving), so it is cached per UTC
-// hour: Intl formatting is slow, and exports and charts convert thousands of timestamps.
+// The UTC offset is cached for the start of each UTC hour: Intl formatting is slow, and exports and
+// charts convert thousands of timestamps. Adelaide changes its clocks on a UTC half hour, so in an
+// hour that starts and ends with different offsets the exact time is looked up instead.
 const offsetCache = new Map<number, number>();
-/** Local Sydney wall-clock parts for an epoch-seconds timestamp. weekday: 0 = Monday (Python). */
-export function local(ts: number): LocalParts {
-  const hourKey = Math.floor(ts / 3600);
-  let off = offsetCache.get(hourKey);
+function slowOffset(ts: number): number {
+  const l = localSlow(ts);
+  return Date.UTC(l.year, l.month - 1, l.day, l.hour, l.minute, l.second) / 1000 - ts;
+}
+function hourOffset(hour: number): number {
+  let off = offsetCache.get(hour);
   if (off === undefined) {
-    const l = localSlow(hourKey * 3600);
-    off = Date.UTC(l.year, l.month - 1, l.day, l.hour, l.minute, l.second) / 1000 - hourKey * 3600;
+    off = slowOffset(hour * 3600);
     if (offsetCache.size > 50000) offsetCache.clear();
-    offsetCache.set(hourKey, off);
+    offsetCache.set(hour, off);
   }
+  return off;
+}
+/** Local wall-clock parts for an epoch-seconds timestamp. weekday: 0 = Monday (Python). */
+export function local(ts: number): LocalParts {
+  const hour = Math.floor(ts / 3600);
+  let off = hourOffset(hour);
+  if (off !== hourOffset(hour + 1)) off = slowOffset(Math.floor(ts));
   const d = new Date((Math.floor(ts) + off) * 1000);
   return { year: d.getUTCFullYear(), month: d.getUTCMonth() + 1, day: d.getUTCDate(), hour: d.getUTCHours(), minute: d.getUTCMinutes(),
     second: d.getUTCSeconds(), weekday: (d.getUTCDay() + 6) % 7 };
 }
 
-/** Epoch seconds for a Sydney local date/time (handles daylight saving). */
+/** Epoch seconds for a local date/time (handles daylight saving). */
 export function fromLocal(year: number, month: number, day: number, hour: number, minute: number): number {
   // Same choice as Python's zoneinfo (fold=0): a time that occurs twice (clocks go back) is its first
   // occurrence; a time skipped (clocks go forward) uses the offset from before the change.
   const want = Date.UTC(year, month - 1, day, hour, minute) / 1000;
   const offsetAt = (ts: number) => { const l = local(ts); return Date.UTC(l.year, l.month - 1, l.day, l.hour, l.minute, l.second) / 1000 - Math.floor(ts); };
-  const before = offsetAt(want - 12 * 3600), after = offsetAt(want + 12 * 3600);
+  // Zones run from UTC-12 to UTC+14, so a day each way is always before and after the real time.
+  const before = offsetAt(want - 86400), after = offsetAt(want + 86400);
   const fits = (off: number) => { const l = local(want - off); return Date.UTC(l.year, l.month - 1, l.day, l.hour, l.minute) / 1000 === want; };
   const valid = [before, after].filter(fits).map((off) => want - off);
   return valid.length ? Math.min(...valid) : want - before;

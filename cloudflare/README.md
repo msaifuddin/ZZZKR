@@ -83,7 +83,7 @@ anything.
 ```bash
 npm install --include=dev && npm --prefix ../frontend install --include=dev   # the deploy builds the frontend too
 npm run check      # TypeScript
-npm test           # signing vectors, Web Push, Sydney time, and the parity replay (needs the recording below)
+npm test           # signing vectors, Web Push, time zones, and the parity replay (needs the recording below)
 npm run setup      # install or update everything (node scripts/setup.mjs)
 npm run deploy     # only build ../frontend, copy _headers and deploy (scripts/deploy.mjs)
 ```
