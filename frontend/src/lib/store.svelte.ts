@@ -1,4 +1,5 @@
 import { ApiError, get, post, put, setCsrf, setUnauthorisedHandler } from './api';
+import { checkPush, enablePush, forgetPush, pushWanted, type PushState } from './push';
 import { FINISHED, followCommand, isBusy, UNKNOWN, UNKNOWN_MESSAGE } from './commandPoll';
 import { router } from './router.svelte';
 import { deviceZone, sameClock, validZone, zoneCity } from './timezone';
@@ -17,6 +18,10 @@ class AppStore {
   vehicleId = $state<number | null>(null);
   data = $state<StateResponse | null>(null);
   loadError = $state<string>('');
+  /** The Cloudflare Access sign-in ended before the app could load. */
+  expired = $state(false);
+  /** Alerts were on in this browser and no longer are. */
+  pushLost = $state(false);
   catalog = $state<CommandSpec[]>([]);
   canControl = $state(false);
   active = $state<Command | null>(null);
@@ -92,6 +97,7 @@ class AppStore {
     try {
       this.boot = await get<Bootstrap>('/api/bootstrap');
     } catch (e) {
+      this.expired = e instanceof ApiError && e.status === 401;
       this.loadError = (e as Error).message;
       return;
     }
@@ -110,6 +116,7 @@ class AppStore {
   async afterLogin(me: Me) {
     this.me = me;
     setCsrf(me.csrf);
+    checkPush().then((state) => { this.pushLost = pushWanted() && (state === 'off' || state === 'denied'); }).catch(() => {});
     this.useZone(me.timezone);
     // A new install takes this device's zone; an existing one only changes when the person says so.
     if (me.timezone_new && me.is_admin && this.deviceZone) await this.saveZone(this.deviceZone).catch(() => {});
@@ -197,6 +204,22 @@ class AppStore {
       this.refreshState();
       if (this.me) updates.load(this.me.is_admin);
     }, 20000);
+  }
+
+  async turnOnPush(): Promise<PushState> {
+    try {
+      const state = await enablePush();
+      if (state === 'on') { this.pushLost = false; this.toast('Notifications enabled on this device.', 'good'); }
+      else this.toast('Notifications are blocked for this site in your browser settings.', 'warn');
+      return state;
+    } catch (e) {
+      this.toast(`Could not enable notifications: ${(e as Error).message}`, 'crit');
+      return 'off';
+    }
+  }
+  keepPushOff() {
+    forgetPush();
+    this.pushLost = false;
   }
 
   async manualRefresh() {

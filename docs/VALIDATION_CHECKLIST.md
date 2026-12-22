@@ -25,7 +25,7 @@ error codes you do not recognise) and check the server log.
 | A10 | Leave the server running overnight | No "Cloud sign-in failed" event; official app on the owner's phone still signed in | |
 | A11 | Diagnostics (Settings > Data and privacy) | Counts increase; no values in the payload shape | |
 | A12 | Home vehicle image | Saved colour on Home, Automatic follows the recognised reported finish or Forest Green | |
-| A12a | Drag the car and select a marker | Angle changes in place, no vehicle command until an action is confirmed | |
+| A12a | Drag the car and select a marker | The car turns all the way round and can be seen from above; no vehicle command until an action is confirmed | |
 | A12b | Compare tyre readings and Sentry with Health and the official app | Four correctly labelled positions, matching units, shield shows reported state independently of Auto Sentry | |
 | A13 | Sentry state at home with sentry off | Health and Home show Sentry off | Passed 29/11/2026 (after the `vstdModeState` fix) |
 | A14 | Charge port lid while charging | "Open" | Passed 29/11/2026 |
@@ -56,7 +56,7 @@ Send each one, watch the three-stage tracker, and check the car.
 | C1 | Unlock (confirm in the dialog) | Confirmed; audit entry with your name | Passed 29/11/2026 (verified) |
 | C2 | Lock again | Confirmed | Passed 29/11/2026 |
 | C3 | Windows (single toggle) open, then close | Confirmed each time | Passed 30/11/2026 (open and close both work on the car). The toggle has since been removed from the app; windows are status only |
-| C4 | Release boot latch | Latch releases; car reports the boot open (lift by hand) | Passed: confirmed by the car once (shared account). An earlier 29/11/2026 try only unlocked |
+| C4 | Release boot latch | Latch releases; press the button on the boot to open it. The car then reports the boot open. Left untouched, it locks again after about 45 seconds | Passed: confirmed by the car once (shared account). An earlier 29/11/2026 try only unlocked |
 | C5 | Release frunk | Latch releases; car reports the frunk open | Passed 29/11/2026 22:15 (verified, shared account) |
 | C6 | Charge port (single toggle) open/close | Reliable open and close | Passed 29/11/2026 (open + close both verified) |
 | C7 | Start/stop charging while plugged in | Confirmed against charge state | Charging confirmed via overnight schedule (A9/A17); explicit start/stop command not separately tested |

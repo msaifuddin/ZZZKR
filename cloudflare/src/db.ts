@@ -94,6 +94,8 @@ export const MIGRATIONS: string[] = [
    DELETE FROM recovery_codes;
    DELETE FROM login_challenges;
    DELETE FROM sessions;`,
+  // "Car started moving" also alerts in quiet hours. There was no switch for this before, so nobody's choice is lost.
+  `UPDATE notification_rules SET bypass_quiet = 1 WHERE kind = 'car_moved';`,
 ];
 
 /** Tables copied by import/backup, in dependency order. */

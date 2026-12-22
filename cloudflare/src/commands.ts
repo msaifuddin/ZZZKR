@@ -10,6 +10,8 @@ export interface CommandSpec {
   id: string; label: string; group: string; support: string; kind: string; service_id: string; command: string;
   build: ((p: Dict) => Dict) | null; params: Dict; sensitive: boolean; min_role: string; verify: Verify | null;
   verify_note: string; note: string; verify_timeout: number;
+  /** For a latch that locks itself again: the result when the car reported afterwards and nobody opened it. Not a failure. */
+  unused_note: string; stale_note: string;
 }
 
 const sp = (...pairs: [string, string][]) => ({ serviceParameters: pairs.map(([key, value]) => ({ key, value })) });
@@ -114,7 +116,7 @@ const NO_VERIFY = "The cloud does not report a state for this action, so only th
 export const CATALOG: Record<string, CommandSpec> = {};
 function add(id: string, label: string, group: string, support: string, o: Partial<CommandSpec> = {}) {
   CATALOG[id] = { id, label, group, support, kind: "remote", service_id: "", command: "start", build: null, params: {},
-    sensitive: false, min_role: "operator", verify: null, verify_note: "", note: "", verify_timeout: 90, ...o };
+    sensitive: false, min_role: "operator", verify: null, verify_note: "", note: "", verify_timeout: 90, unused_note: "", stale_note: "", ...o };
 }
 
 add("lock", "Lock", "security", "reported", { service_id: "RDL", build: fixed(["door", "all"]), verify: eq(["security", "locked"], true) });
@@ -126,7 +128,9 @@ add("sentry_on", "Sentry on", "security", "reported", { service_id: "RSM", build
 add("sentry_off", "Sentry off", "security", "reported", { service_id: "RSM", command: "stop", build: fixed(["rsm", "6"]), verify: eq(["modes", "sentry"], false) });
 
 add("boot_open", "Release boot latch", "openings", "reported", { service_id: "RDU", build: fixed(["target", "trunk"]), verify: openCheck("boot"), sensitive: true,
-  note: "Unlocks the boot latch only; lift the lid by hand, and close it by hand. Confirmed when the car reports the boot open." });
+  note: "Unlocks the boot only. Press the button on the boot to open it. It locks again after about 45 seconds if left untouched. Close it by hand.",
+  unused_note: "Release sent. The boot was not opened, so it should have locked again.",
+  stale_note: "Release sent, but the car has not reported since, so it is not known whether the boot was opened." });
 add("frunk_open", "Release frunk", "openings", "reported", { service_id: "RDU", build: fixed(["target", "hood"]), verify: openCheck("frunk"), sensitive: true,
   note: "Unlocks the frunk latch only; lift by hand, and close it firmly by hand. Confirmed when the car reports the frunk open." });
 add("charge_lid_open", "Open charge port", "openings", "reported", { service_id: "RDO", build: fixed(["target", "front-charge-lid"]), verify: eq(["charging", "lid"], "open"),

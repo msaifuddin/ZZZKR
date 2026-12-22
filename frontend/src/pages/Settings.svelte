@@ -6,6 +6,7 @@
   import Icon from '../components/Icon.svelte';
   import Toggle from '../components/Toggle.svelte';
   import Segmented from '../components/Segmented.svelte';
+  import { checkPush, disablePush, type PushState } from '../lib/push';
   import { app } from '../lib/store.svelte';
   import { link, router } from '../lib/router.svelte';
   import { del, get, patch, post, put } from '../lib/api';
@@ -112,56 +113,13 @@
   }
 
   // Notifications -------------------------------------------------------------
-  let pushState = $state<'unsupported' | 'denied' | 'off' | 'on' | 'insecure'>('off');
-  onMount(async () => {
-    if (!('serviceWorker' in navigator) || !('PushManager' in window)) pushState = window.isSecureContext ? 'unsupported' : 'insecure';
-    else if (Notification.permission === 'denied') pushState = 'denied';
-    else {
-      const reg = await navigator.serviceWorker.getRegistration();
-      let sub = await reg?.pushManager.getSubscription();
-      if (sub) {
-        // Show alerts as on only if the server still sends to this browser with its current key. If not
-        // (turned off from another device, or after a restore or move), show them as off so the person
-        // can turn them on again; never re-register silently.
-        try {
-          const { public_key } = await get('/api/push/vapid');
-          const want = b64ToBytes(public_key), have = new Uint8Array(sub.options.applicationServerKey || new ArrayBuffer(0));
-          const keyOk = have.length === want.length && have.every((b, i) => b === want[i]);
-          const known = keyOk && (await post('/api/push/known', { endpoint: sub.endpoint })).known;
-          if (!known) { await sub.unsubscribe(); sub = null; }
-        } catch { /* offline, not signed in, or a server without this check: show the browser's own state */ }
-      }
-      pushState = sub ? 'on' : 'off';
-    }
-  });
-  function b64ToBytes(b64: string) {
-    const pad = '='.repeat((4 - (b64.length % 4)) % 4);
-    const raw = atob((b64 + pad).replace(/-/g, '+').replace(/_/g, '/'));
-    return Uint8Array.from(raw, (c) => c.charCodeAt(0));
+  let pushState = $state<PushState>('off');
+  onMount(async () => { pushState = await checkPush(); });
+  async function turnOnPush() {
+    pushState = await app.turnOnPush();
   }
-  async function enablePush() {
-    try {
-      const perm = await Notification.requestPermission();
-      if (perm !== 'granted') { pushState = 'denied'; return; }
-      const reg = (await navigator.serviceWorker.getRegistration()) ?? (await navigator.serviceWorker.register('/sw.js'));
-      await navigator.serviceWorker.ready;
-      const { public_key } = await get('/api/push/vapid');
-      const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(public_key) });
-      await post('/api/push/subscribe', sub.toJSON());
-      pushState = 'on';
-      app.toast('Notifications enabled on this device.', 'good');
-    } catch (e) {
-      app.toast(`Could not enable notifications: ${(e as Error).message}`, 'crit');
-    }
-  }
-  async function disablePush() {
-    const reg = await navigator.serviceWorker.getRegistration();
-    const sub = await reg?.pushManager.getSubscription();
-    if (sub) {
-      await post('/api/push/unsubscribe', sub.toJSON()).catch(() => {});
-      await sub.unsubscribe();
-    }
-    pushState = 'off';
+  async function turnOffPush() {
+    pushState = await disablePush();
   }
   async function disableOtherPush() {
     if (!confirm('Stop alerts on every other phone and computer? Each one can turn alerts on again in its own Settings.')) return;
@@ -516,8 +474,8 @@
         <h2 class="h3">This device</h2>
         <div class="line">
           <div><div>Push notifications</div><div class="hint">{pushState === 'insecure' ? 'Needs HTTPS. Open the app over your HTTPS address.' : pushState === 'unsupported' ? 'This browser does not support web push.' : pushState === 'denied' ? 'Blocked in browser settings.' : pushState === 'on' ? 'On for this browser.' : 'Get alerts on this phone or computer.'}</div></div>
-          {#if pushState === 'on'}<button class="btn sm" onclick={disablePush}>Turn off</button>
-          {:else if pushState === 'off'}<button class="btn sm primary" onclick={enablePush}>Turn on</button>{/if}
+          {#if pushState === 'on'}<button class="btn sm" onclick={turnOffPush}>Turn off</button>
+          {:else if pushState === 'off'}<button class="btn sm primary" onclick={turnOnPush}>Turn on</button>{/if}
         </div>
         {#if isAdmin && access}
           <div class="line">
@@ -559,7 +517,8 @@
               <div class="rule">
                 <div class="rule-main">
                   <div>{r.label}</div>
-                  <div class="hint">Repeat at most every {r.cooldown_min >= 60 ? `${Math.round(r.cooldown_min / 60)} h` : `${r.cooldown_min} min`}{r.bypass_quiet ? ' - breaks through quiet hours' : ''}</div>
+                  <div class="hint">Repeat at most every {r.cooldown_min >= 60 ? `${Math.round(r.cooldown_min / 60)} h` : `${r.cooldown_min} min`}</div>
+                  {#if r.enabled && st.quiet_hours.enabled}<label class="param"><input type="checkbox" checked={r.bypass_quiet} onchange={(e) => setRule(r.kind, { bypass_quiet: (e.target as HTMLInputElement).checked })} /> Also in quiet hours</label>{/if}
                   {#if r.params.threshold_pct != null}<label class="param">Below <input class="input mini" type="number" min="5" max="80" value={r.params.threshold_pct} onchange={(e) => setRule(r.kind, { params: { threshold_pct: +(e.target as HTMLInputElement).value } })} /> %</label>{/if}
                   {#if r.params.minutes != null}<label class="param">After <input class="input mini" type="number" min="1" max="240" value={r.params.minutes} onchange={(e) => setRule(r.kind, { params: { minutes: +(e.target as HTMLInputElement).value } })} /> min</label>{/if}
                   {#if r.params.hours != null}<label class="param">After <input class="input mini" type="number" min="1" max="72" value={r.params.hours} onchange={(e) => setRule(r.kind, { params: { hours: +(e.target as HTMLInputElement).value } })} /> h without data</label>{/if}
@@ -881,7 +840,7 @@
       <About />
       <section class="card">
         <h2 class="h3">About</h2>
-        <p class="small muted">A self-hosted app for a Zeekr 7X. Independent project; not made, endorsed or supported by Zeekr or Geely. It talks to the same cloud API the official app uses, through the open-source zeekr_ev_api library.</p>
+        <p class="small muted"><b>ZZZKR</b> by <a href="https://github.com/msaifuddin/ZZZKR" target="_blank" rel="noopener noreferrer">msaifuddin</a> is a self-hosted app for the Zeekr 7X. Independent project; not made, endorsed or supported by Zeekr or Geely. It talks to the same cloud API the official app uses, through the open-source zeekr_ev_api library.</p>
         <p class="small muted">Mode: <b>{app.boot?.mode}</b>. Times are shown in {zoneCity(zone.name)} time.</p>
       </section>
       <section class="card">

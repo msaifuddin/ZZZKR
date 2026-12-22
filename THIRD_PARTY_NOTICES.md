@@ -159,4 +159,6 @@ preview for Pearl White, the name Zeekr's configurator uses for the same white.
 The five-angle WebP sets in `frontend/src/assets/7x/views/` come from
 [Zeekr Australia's 7X Performance configurator](https://conf.zeekrlife.com/en-au/?linkCode=1967).
 The adjacent `sources.json` lists the original PNG URLs in angle order.
+The model and roof pictures in `frontend/src/assets/7x/model/` were made for this
+project by measuring those photos and sampling their colours.
 The project licence excludes these images. Permission for redistribution is unverified.

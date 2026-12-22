@@ -36,7 +36,7 @@ RULES: dict[str, dict[str, Any]] = {
     "precondition_problem": {"label": "Air conditioning prestart skipped or missed", "group": "Air conditioning", "events": [], "enabled": True, "cooldown": 5},
     "battery_low": {"label": "Battery low", "group": "Battery", "events": ["battery_low"], "enabled": True, "cooldown": 240,
                     "params": {"threshold_pct": 20}},
-    "car_moved": {"label": "Car started moving", "group": "Security", "events": ["drive_started", "moved"], "enabled": True, "cooldown": 20},
+    "car_moved": {"label": "Car started moving", "group": "Security", "events": ["drive_started", "moved"], "enabled": True, "cooldown": 20, "bypass_quiet": True},
     "unlocked": {"label": "Car unlocked", "group": "Security", "events": ["unlocked"], "enabled": False, "cooldown": 5},
     "left_unlocked": {"label": "Left unlocked while parked", "group": "Security", "events": [], "enabled": True, "cooldown": 120,
                       "params": {"minutes": 10}},

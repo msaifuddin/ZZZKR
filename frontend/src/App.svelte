@@ -114,6 +114,13 @@
       {#if !app.online}
         <div class="banner warn"><Icon name="cloud" size={16} />You are offline. Showing the last data this device received.</div>
       {/if}
+      {#if app.pushLost}
+        <div class="banner warn zone" role="region" aria-label="Alerts">
+          <Icon name="alert" size={16} /><span class="txt">Alerts have stopped on this device.</span>
+          <span class="acts"><button class="btn sm" onclick={() => app.turnOnPush()}>Turn on again</button>
+            <button class="btn sm ghost" onclick={() => app.keepPushOff()}>Keep off</button></span>
+        </div>
+      {/if}
       {#if app.askZone}
         <div class="banner info zone" role="region" aria-label="Time zone">
           <Icon name="info" size={16} /><span class="txt">This device is on {zoneCity(app.deviceZone)} time, but ZZZKR uses {zoneCity(zone.name)} time.</span>

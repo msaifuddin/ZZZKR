@@ -812,6 +812,7 @@ class VehicleService:
         base = float(self.polling()["verify_interval_s"])
         deadline = time.time() + (self.verify_timeout_override or spec.verify_timeout)
         last_result = None
+        reported_since = False
         attempt = 0
         while time.time() < deadline:
             # 6 s for the first few reads, then slower (12 s, 18 s, capped at 20 s).
@@ -838,6 +839,7 @@ class VehicleService:
             result = spec.verify(st, params)
             last_result = result
             reported = st.get("reported_at") or 0
+            reported_since = bool(reported and reported >= requested_at - 2)
             # Evidence that the match is new: either the car reported after the
             # request, or the value changed from non-matching to matching.
             fresh = bool(reported and reported >= requested_at - 2) or pre_match is False
@@ -848,6 +850,12 @@ class VehicleService:
             if result is True and fresh:
                 self._finish(cid, vid, spec, "verified", "The car reports the expected state.")
                 return
+        if spec.unused_note and last_result is False and reported_since:
+            self._finish(cid, vid, spec, "done", spec.unused_note)
+            return
+        if spec.stale_note and not reported_since:
+            self._finish(cid, vid, spec, "not_verified", spec.stale_note)
+            return
         if last_result is None:
             msg = "Accepted, but the car has not reported a state that confirms it."
         else:

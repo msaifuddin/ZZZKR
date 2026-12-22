@@ -39,10 +39,15 @@ that can not run now is greyed out; tap it to see why.
 
 ### Interactive 7X view
 
-The car stays centred as you drag left or right. Use the dots below it for a
-specific angle. Onyx Black, Pearl White, Tech Grey, Tech Grey with a black roof
-and Forest Green each have five
-[Australian Performance AWD views](https://conf.zeekrlife.com/en-au/?linkCode=1967).
+Drag the car in any direction: sideways turns it all the way round, down looks
+at it from above. Flick it and it keeps turning for a moment; touch it to stop
+it. To scroll the page on a phone, swipe below the car.
+
+Onyx Black, Pearl White, Tech Grey, Tech Grey with a black roof and Forest
+Green are built from five
+[Australian Performance AWD photos](https://conf.zeekrlife.com/en-au/?linkCode=1967).
+Those show the front, left side and rear. The right side is mirrored from them, and
+the roof is an approximation. If the browser has no WebGL 2, a still photo is shown.
 Brook Blue with a silver roof is an earlier Australian colour and has one image,
 so it does not turn. Zeekr Australia's pages show matching white photos under two
 names, Pearl White and Crystal White; the app uses Pearl White. Photos show the trim and
@@ -98,8 +103,9 @@ does not report an item, its switch is not shown.
 - **Windows**: the reported state of each window, with how far it is open if
   the car sends it. There is no window control, because the known cloud command
   moves all four together.
-- **Sunshade**, **boot and frunk release** (lift and close the lid by hand),
-  **charge port**.
+- **Sunshade**, **boot release** (press the button on the boot to open it; it
+  locks again after about 45 seconds if left untouched), **frunk release**
+  (lift by hand), **charge port**. Close the boot and frunk by hand.
 - **Charging**: start/stop, charge limit, the car's charging schedule.
 
 ![Controls on desktop](screenshots/controls-desktop.png)
@@ -162,10 +168,17 @@ the Zeekr cloud.
   iPhone, Web Push needs the app added to the Home Screen (untested).
 - **Webhook**: posts each alert as JSON to a URL, for Home Assistant, Node-RED
   and similar, with an optional shared-secret header.
-- **Quiet hours**: alerts in that window are not sent (they are still logged);
-  some rules, such as tyre warnings, break through.
+- **Quiet hours**: alerts in that window are not sent (they are still logged),
+  except the rules with **Also in quiet hours** ticked. By default those are
+  car started moving, tyre warnings, cloud connection failures and
+  **Sentry not on**. Car started moving also alerts when you drive yourself.
 - **Rules**: turn each alert on or off and set its threshold (battery low
   below 20 %, window open for 10 minutes, ...).
+- **Daily backup not written** alerts when no backup to Cloudflare R2 has been
+  written for two days (only if those backups are set up).
+
+If alerts stop on a device, for example because its registration expired, the
+app shows a notice there the next time you open it.
 
 ## Automations
 
@@ -225,8 +238,9 @@ change these intervals. A short drive can still fall between checks.
 
 **Settings > Alerts > Morning summary** is optional and off by default.
 It groups suppressed alerts after quiet hours end. Some conditions may
-already have cleared. Cloud connection failures after three failed polls
-can break through quiet hours by default. Recovery has a separate rule.
+already have cleared. Cloud connection failures after three failed polls,
+including a car report the app can not read, come through in quiet hours by
+default. Recovery has a separate rule.
 A quiet vehicle and a failing connection are tracked separately.
 
 If command checks repeatedly fail, the app shows **Result unknown**.
@@ -255,7 +269,7 @@ stays beside the open section.
 - **Cloud account**: the Zeekr account, app keys, **Test connection**,
   **Forget account**.
 - **Data and privacy**: location history on/off, how long to keep data,
-  exports (CSV/JSON), **Download backup**.
+  exports (CSV/JSON), **Download backup**, **Back up to R2 now**.
 - **My account**: who you are signed in as, **Sign out**.
 - **About**: your version, what changed in it, and **Check for updates**.
   **Check once a day** can be turned off.

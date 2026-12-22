@@ -51,6 +51,9 @@ class CommandSpec:
     verify_note: str = ""
     note: str = ""
     verify_timeout: int = 90
+    # For a latch that locks itself again: the result when the car reported afterwards and nobody opened it.
+    unused_note: str = ""
+    stale_note: str = ""
 
     def public(self) -> dict:
         return {
@@ -289,7 +292,9 @@ _add(CommandSpec("sentry_off", "Sentry off", "security", "reported", service_id=
 # Openings
 _add(CommandSpec("boot_open", "Release boot latch", "openings", "reported", service_id="RDU",
                  build=_static(("target", "trunk")), verify=_boot_open, sensitive=True,
-                 note="Unlocks the boot latch only; lift the lid by hand, and close it by hand. Confirmed when the car reports the boot open."))
+                 note="Unlocks the boot only. Press the button on the boot to open it. It locks again after about 45 seconds if left untouched. Close it by hand.",
+                 unused_note="Release sent. The boot was not opened, so it should have locked again.",
+                 stale_note="Release sent, but the car has not reported since, so it is not known whether the boot was opened."))
 _add(CommandSpec("frunk_open", "Release frunk", "openings", "reported", service_id="RDU",
                  build=_static(("target", "hood")), verify=_frunk_open, sensitive=True,
                  note="Unlocks the frunk latch only; lift by hand, and close it firmly by hand. Confirmed when the car reports the frunk open."))

@@ -137,7 +137,7 @@
               <td class="nowrap meta when">{fmtDateTime(c.requested_at)}</td>
               <td class="what">{c.label}{#if c.params && Object.keys(c.params).length}{' '}<span class="faint small">{Object.entries(c.params).map(([k, v]) => `${k}=${v}`).join(', ')}</span>{/if}</td>
               <td class="meta end by">{c.user_label || '-'}</td>
-              <td class="end result"><span class="pill {statusTone[c.status] ?? ''}">{statusText[c.status] ?? c.status}</span></td>
+              <td class="end result"><span class="pill {statusTone[c.status] ?? ''}">{c.status === 'done' && c.verifiable ? 'Sent' : statusText[c.status] ?? c.status}</span></td>
               <td class="small muted full detail">{c.message}</td>
             </tr>
           {:else}<tr><td colspan="5" class="faint">No commands yet.</td></tr>{/each}

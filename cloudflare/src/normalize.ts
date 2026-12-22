@@ -14,6 +14,8 @@ export function num(v: any): number | null {
   if (typeof v === "string" && String(v).trim() === "") return null;
   return Number.isFinite(f) ? f : null;
 }
+/** A group of fields. Anything else in its place (text, a list) counts as not reported. */
+const group = (v: any): Dict => (v && typeof v === "object" && !Array.isArray(v) ? v : {});
 const int = (v: any) => { const f = num(v); return f === null ? null : Math.trunc(f); };
 const s = pyStr;
 function ts(v: any): number | null {
@@ -82,19 +84,19 @@ export function chargeState(ev: Dict, chg: Dict): [string, boolean | null] {
 }
 
 export function normalise(raw: Dict, fetched: Dict): Dict {
-  const status = raw.status || {};
-  const add = status.additionalVehicleStatus || {};
-  const basic = status.basicVehicleStatus || {};
-  const ev = add.electricVehicleStatus || {};
-  const maint = add.maintenanceStatus || {};
-  const clim = add.climateStatus || {};
-  const safety = add.drivingSafetyStatus || {};
-  const running = add.runningStatus || {};
-  const chg = raw.charging || {};
-  const limit = raw.limit || {};
-  const modes = raw.modes || {};
-  const cplan = raw.charge_plan || {};
-  const tplan = raw.travel_plan || {};
+  const status = group(raw.status);
+  const add = group(status.additionalVehicleStatus);
+  const basic = group(status.basicVehicleStatus);
+  const ev = group(add.electricVehicleStatus);
+  const maint = group(add.maintenanceStatus);
+  const clim = group(add.climateStatus);
+  const safety = group(add.drivingSafetyStatus);
+  const running = group(add.runningStatus);
+  const chg = group(raw.charging);
+  const limit = group(raw.limit);
+  const modes = group(raw.modes);
+  const cplan = group(raw.charge_plan);
+  const tplan = group(raw.travel_plan);
   const sm = SIDE_MAP;
 
   const stFetched = fetched.status ?? null;
@@ -103,7 +105,7 @@ export function normalise(raw: Dict, fetched: Dict): Dict {
     ({ ...data, reported_at: reported, fetched_at: fetchedAt, available: fetchedAt !== null && fetchedAt !== undefined });
 
   // Battery
-  const mainBatt = maint.mainBatteryStatus || {};
+  const mainBatt = group(maint.mainBatteryStatus);
   const battery = section(stReported, stFetched, {
     soc: num(ev.chargeLevel),
     range_km: num(ev.distanceToEmptyOnBatteryOnly),
@@ -195,7 +197,7 @@ export function normalise(raw: Dict, fetched: Dict): Dict {
     trip_meter_km: running.tripMeter2 !== null && running.tripMeter2 !== undefined ? num(running.tripMeter2) : num(running.tripMeter1),
     avg_speed: num(running.avgSpeed),
   });
-  const pos = basic.position || {};
+  const pos = group(basic.position);
   let lat = num(pos.latitude);
   let lon = num(pos.longitude);
   if (lat !== null && Math.abs(lat) > 90) lat = lat / 3600000;

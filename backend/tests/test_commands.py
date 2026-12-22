@@ -57,6 +57,32 @@ def test_already_matching_state_needs_a_fresh_report(h, monkeypatch):
     assert cmd["status"] == "not_verified"
 
 
+def release_boot(h, monkeypatch, open_status, reported_offset_s):
+    vid = setup(h)
+    short_timeout(monkeypatch, "boot_open")
+
+    def on_send(service_id, command, setting):
+        h.adapter.status["additionalVehicleStatus"]["drivingSafetyStatus"]["trunkOpenStatus"] = open_status
+        h.adapter.status["updateTime"] = str(int((time.time() + reported_offset_s) * 1000))
+    h.adapter.on_send = on_send
+    return send(h, vid, "boot_open", confirm=True)
+
+
+def test_boot_released_but_not_opened_is_not_a_failure(h, monkeypatch):
+    cmd = release_boot(h, monkeypatch, "0", 1)
+    assert cmd["status"] == "done" and "locked again" in cmd["message"]
+    assert h.ctx.db.one("SELECT * FROM events WHERE kind = 'command_failed'") is None
+
+
+def test_boot_release_without_a_new_report_is_unknown(h, monkeypatch):
+    cmd = release_boot(h, monkeypatch, "0", -600)
+    assert cmd["status"] == "not_verified" and "not known" in cmd["message"]
+
+
+def test_boot_opened_after_release_is_verified(h, monkeypatch):
+    assert release_boot(h, monkeypatch, "1", 1)["status"] == "verified"
+
+
 def test_rejected_command(h):
     vid = setup(h)
     h.adapter.send_result = SendResult(False, "037000", "Parameter rejected.")

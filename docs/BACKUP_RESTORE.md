@@ -17,6 +17,9 @@ as `zzzkr-20261129-0753/`. Use the full folder name without the trailing slash
 for `--run`. Only completed backups have a `manifest.json`. You can see them in the Cloudflare dashboard under
 **R2 Object Storage > <name>-backups**.
 
+If no backup is written for two days, the **Daily backup not written** alert
+tells you (**Settings > Alerts**).
+
 They are encrypted with your backup public key. Only
 `r2-backup-private.pem` in your keys folder can read them, so keep that folder
 safe (see [SECURITY.md](../SECURITY.md)).

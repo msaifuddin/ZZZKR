@@ -51,8 +51,11 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetch(event.request)
         .then((res) => {
-          const copy = res.clone();
-          caches.open(SHELL).then((c) => c.put('/', copy));
+          // Not an error page or a redirect to the sign-in: those must not replace the saved app.
+          if (res.ok && !res.redirected) {
+            const copy = res.clone();
+            caches.open(SHELL).then((c) => c.put('/', copy));
+          }
           return res;
         })
         .catch(() => caches.match('/')),
@@ -74,6 +77,7 @@ self.addEventListener('push', (event) => {
       badge: BADGE,
       data: { url: data.url },
       tag: data.title,
+      renotify: true, // a repeat replaces the old one, but still sounds and vibrates
     }),
   );
 });

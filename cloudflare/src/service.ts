@@ -281,7 +281,20 @@ export class VehicleService {
     return interval;
   }
 
+  /**
+   * Any error that is not a normal cloud error (a report in an unexpected form, a bug) also waits longer
+   * after each try and raises the alert. Without this the alarm would ask Zeekr again every second.
+   */
   async tick(t = now()): Promise<void> {
+    try {
+      await this.pollDue(t);
+    } catch (e) {
+      console.error("poll crashed", e);
+      this.onFailure(`The car's report could not be processed (${(e as Error).name}).`);
+    }
+  }
+
+  private async pollDue(t: number): Promise<void> {
     if (Date.now() / 1000 - this.rt.last_retention > 86400) {
       this.rt.last_retention = now();
       const p = this.prefs();
@@ -583,6 +596,21 @@ export class VehicleService {
     }
   }
 
+  /** Set by the Durable Object when daily backups to R2 are configured. */
+  backupsOn = false;
+  /** Runs on every alarm: say so when the daily backup has not been written for two days. */
+  checkBackup(t = now()) {
+    if (!this.backupsOn) return;
+    let since = this.rt.last_backup;
+    if (!since) { // never written: count from the first time this was checked
+      since = this.db.getRuntime("backup_watch", 0);
+      if (!since) return this.db.setRuntime("backup_watch", t);
+    }
+    if (t - since < 2 * 86400) return;
+    this.notifier.notify("backup_failed", `No backup for ${Math.floor((t - since) / 86400)} days`,
+      "The daily backup to Cloudflare R2 was not written. Open Settings > Data and privacy and press 'Back up to R2 now'.", null, "backup");
+  }
+
   // ---------------------------------------------------------------- commands
   availableCommands(vid: number): Dict[] {
     const caps: Record<string, Dict> = {};
@@ -708,6 +736,7 @@ export class VehicleService {
             let fresh = !!(reported && reported >= vs.requested_at - 2) || vs.pre_match === false;
             // These endpoints carry no car timestamp; a matching read after the request is enough.
             if (spec.kind === "charge_plan" || spec.kind === "travel_plan" || spec.id === "charge_limit" || spec.service_id === "RSM") fresh = true;
+            vs.reported_since = !!(reported && reported >= vs.requested_at - 2);
             if (result === true && fresh) { this.finish(row.id, row.vehicle_id, spec, "verified", "The car reports the expected state."); done = true; }
           }
         }
@@ -717,7 +746,8 @@ export class VehicleService {
           this.finish(row.id, row.vehicle_id, spec, "not_verified", "Accepted, but the cloud sign-in failed while checking the car.");
           continue;
         }
-        if (!(e instanceof AdapterError)) throw e;
+        // Anything else is logged; the next read waits its normal turn and the check still ends in time.
+        if (!(e instanceof AdapterError)) console.error("command check crashed", e);
       }
       if (done) continue;
       // 6 s for the first few reads, then slower (12 s, 18 s, capped at 20 s).
@@ -728,6 +758,8 @@ export class VehicleService {
   }
 
   private endVerification(cid: number, vid: number, spec: CommandSpec, vs: Dict) {
+    if (spec.unused_note && vs.last_result === false && vs.reported_since) return this.finish(cid, vid, spec, "done", spec.unused_note);
+    if (spec.stale_note && !vs.reported_since) return this.finish(cid, vid, spec, "not_verified", spec.stale_note);
     this.finish(cid, vid, spec, "not_verified", vs.last_result === null
       ? "Accepted, but the car has not reported a state that confirms it." : "Accepted, but the car still reports the previous state.");
   }

@@ -15,7 +15,7 @@ export const RULES: Record<string, Dict> = {
   precondition_started: { label: "Air conditioning prestart started", group: "Air conditioning", events: [], enabled: false, cooldown: 5 },
   precondition_problem: { label: "Air conditioning prestart skipped or missed", group: "Air conditioning", events: [], enabled: true, cooldown: 5 },
   battery_low: { label: "Battery low", group: "Battery", events: ["battery_low"], enabled: true, cooldown: 240, params: { threshold_pct: 20 } },
-  car_moved: { label: "Car started moving", group: "Security", events: ["drive_started", "moved"], enabled: true, cooldown: 20 },
+  car_moved: { label: "Car started moving", group: "Security", events: ["drive_started", "moved"], enabled: true, cooldown: 20, bypass_quiet: true },
   unlocked: { label: "Car unlocked", group: "Security", events: ["unlocked"], enabled: false, cooldown: 5 },
   left_unlocked: { label: "Left unlocked while parked", group: "Security", events: [], enabled: true, cooldown: 120, params: { minutes: 10 } },
   window_open_parked: { label: "Window open while parked", group: "Security", events: [], enabled: true, cooldown: 180, params: { minutes: 10 } },
@@ -30,6 +30,7 @@ export const RULES: Record<string, Dict> = {
   cloud_auth_failed: { label: "Cloud sign-in failed", group: "System", events: ["cloud_auth_failed"], enabled: true, cooldown: 360 },
   cloud_error: { label: "Cloud connection failing", group: "System", events: ["cloud_error"], enabled: true, cooldown: 60, bypass_quiet: true },
   cloud_restored: { label: "Cloud connection restored", group: "System", events: ["cloud_restored"], enabled: true, cooldown: 60 },
+  backup_failed: { label: "Daily backup not written", group: "System", events: [], enabled: true, cooldown: 1440 },
   command_failed: { label: "Remote command failed or not confirmed", group: "System", events: ["command_failed"], enabled: true, cooldown: 1 },
 };
 
@@ -272,7 +273,11 @@ export class Notifier {
       try {
         const status = await sendPush({ endpoint: s.endpoint, p256dh: s.p256dh, auth: s.auth }, JSON.stringify({ title, body, url: "/activity" }), keys, subject);
         if (status < 300) ok++;
-        else if (status === 404 || status === 410) this.db.run("DELETE FROM push_subscriptions WHERE id = ?", s.id);
+        else if ((status === 404 || status === 410) && this.db.run("DELETE FROM push_subscriptions WHERE id = ?", s.id)) {
+          // The device itself shows a notice when ZZZKR is opened on it (frontend/src/lib/push.ts).
+          this.db.insert("events", { vehicle_id: null, ts: now(), kind: "push_expired", category: "system", severity: "warning",
+            title: "Alerts stopped on one device", detail: JSON.stringify({ message: "Its registration expired. Open ZZZKR on that device to turn alerts on again." }), source: "app" });
+        }
       } catch { /* next subscription */ }
     }
     return ok ? "ok" : "failed";

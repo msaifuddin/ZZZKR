@@ -1,7 +1,10 @@
 <script lang="ts">
-  import { Tween, prefersReducedMotion } from 'svelte/motion';
+  import { onDestroy } from 'svelte';
+  import { prefersReducedMotion } from 'svelte/motion';
   import { cubicOut } from 'svelte/easing';
-  import { angles, markers, dragPosition, angleWeight } from '../lib/angles';
+  import { anchors, dragView, glide, lookAt, near, viewName, wrap, type View } from '../lib/orbit';
+  import { facing, project, FRAME } from '../lib/car3d';
+  import CarView from './CarView.svelte';
   import TyreReadings from './TyreReadings.svelte';
   import PositionReadings from './PositionReadings.svelte';
   import { attention, openParts, positionsSummary, reportAge, sentryLabel } from '../lib/vehicleSummary';
@@ -30,52 +33,102 @@
     doors:[62,53], windows:[70,32], frunk:[30,43], boot:[82,27],
     port:[83,43], shade:[54,20], lights:[24,52], sentry:[53,38]
   };
-  let angle = $state(1);
-  const turn = new Tween(1, { easing:cubicOut });
-  // Compensate for the extra space on opposite sides of the two quarter views.
-  const alignment=$derived(4*Math.max(0,1-Math.abs(turn.current-1)) - 3*Math.max(0,1-Math.abs(turn.current-3)));
+  let view = $state.raw<View>({az:Math.PI/4,el:near});
   let moving = $state(false);
-  let drag: { id:number; origin:number; x:number; width:number } | undefined;
-  const points = $derived(finish.views ? markers[angle] : fixed);
-  const turning = $derived(moving || Math.abs(turn.current-angle)>0.001);
-  function turnTo(index:number) {
-    const distance=Math.abs(turn.current-index);
-    angle=index;
-    turn.set(index,{duration:prefersReducedMotion.current || distance<0.001 ? 0 : Math.min(440,100+distance*105)});
+  // Without WebGL 2, or for the finish with a single photo, a still picture is shown instead.
+  let failed = $state(false);
+  let ready = $state('');
+  // A phone may drop the drawing while the app is in the background: start it again, but not for ever.
+  let restarts = $state(0);
+  function drawingFailed(lost:boolean) {
+    if(!lost || restarts>=5){ failed=true; return; }
+    ready='';
+    restarts++;
+  }
+  const look = $derived(finish.views && !failed ? { photos:finish.views, top:finish.top!, rail:finish.rail! } : undefined);
+  const here = $derived(viewName(view));
+  const photo = { width:1580/FRAME.w*100, height:889/FRAME.h*100, left:-FRAME.x/FRAME.w*100, top:-FRAME.y/FRAME.h*100 };
+  const points = $derived.by(() => {
+    if(!look) return fixed as Partial<Record<Part,[number,number]>>;
+    const seen: Partial<Record<Part,[number,number]>> = {};
+    for(const id of Object.keys(anchors) as Part[]){
+      const {at,out,both}=anchors[id], side=both && wrap(view.az)<0 ? -1 : 1;
+      if(facing(view,[out[0],out[1]*side,out[2]])<(id==='shade' ? 0 : 0.12))continue;
+      const p=project(view,[at[0],at[1]*side,at[2]]);
+      seen[id]=[p.x,p.y];
+    }
+    return seen;
+  });
+  let drag: { id:number; from:View; x:number; y:number; width:number; trail:{view:View;at:number}[] } | undefined;
+  let frame = 0;
+  onDestroy(()=>cancelAnimationFrame(frame));
+  // Runs step() once per screen refresh until it returns false.
+  function animate(step:(seconds:number)=>boolean) {
+    cancelAnimationFrame(frame);
+    moving=true;
+    let last=performance.now();
+    const tick=(now:number)=>{
+      const more=step(Math.min(0.05,Math.max(0,(now-last)/1000)));
+      last=now;
+      if(more)frame=requestAnimationFrame(tick); else moving=false;
+    };
+    frame=requestAnimationFrame(tick);
+  }
+  function turnTo(next:View) {
+    const from=view, length=Math.min(0.9,0.2+0.33*(Math.abs(from.az-next.az)+Math.abs(from.el-next.el)));
+    if(prefersReducedMotion.current){ view=next; return; }
+    let t=0;
+    animate(seconds=>{
+      t=Math.min(1,t+seconds/length);
+      const k=cubicOut(t);
+      view={az:from.az+(next.az-from.az)*k,el:from.el+(next.el-from.el)*k};
+      return t<1;
+    });
   }
   function startDrag(event:PointerEvent & {currentTarget:HTMLElement}) {
-    if (!finish.views || !event.isPrimary || event.button!==0) return;
+    if (!look || !event.isPrimary || event.button!==0) return;
+    cancelAnimationFrame(frame); // a touch catches a car that is still turning
     const stage=event.currentTarget;
     if(!(event.target as Element).closest('button'))stage.setPointerCapture(event.pointerId);
-    drag={id:event.pointerId, origin:angle, x:event.clientX, width:stage.clientWidth};
+    drag={id:event.pointerId, from:view, x:event.clientX, y:event.clientY, width:stage.clientWidth, trail:[]};
   }
   function rotate(event:PointerEvent & {currentTarget:HTMLElement}) {
     if(drag?.id!==event.pointerId || !event.buttons)return;
-    const distance=event.clientX-drag.x;
-    if(!moving && Math.abs(distance)<6)return;
     if(!moving){
+      if(Math.hypot(event.clientX-drag.x,event.clientY-drag.y)<4)return;
       event.currentTarget.setPointerCapture(event.pointerId);
+      drag.x=event.clientX; drag.y=event.clientY; // start from here, without a jump
       moving=true;
     }
-    const position=dragPosition(drag.origin,distance,drag.width);
-    const nearest=Math.round(position);
-    // A small perspective change follows the finger between stops. Pausing
-    // always resolves to a single sharp photo, even midway through a drag.
-    const target=nearest+(position-nearest)*0.45;
-    const duration=prefersReducedMotion.current ? 0 : nearest===angle ? 95 : 150;
-    angle=nearest;
-    turn.set(prefersReducedMotion.current ? nearest : target,{duration});
+    view=dragView(drag.from,event.clientX-drag.x,event.clientY-drag.y,drag.width);
+    drag.trail=[...drag.trail.filter(p=>event.timeStamp-p.at<90),{view,at:event.timeStamp}];
   }
   function release(event:PointerEvent) {
     if(drag?.id!==event.pointerId)return;
-    if(moving)turnTo(event.type==='pointercancel' ? drag.origin : angle);
-    moving=false;
+    const [first]=drag.trail, last=drag.trail.at(-1);
     drag=undefined;
+    if(!moving)return;
+    const time=first && last ? (last.at-first.at)/1000 : 0;
+    // Held still before letting go: stay there.
+    if(!time || event.timeStamp-last!.at>60 || prefersReducedMotion.current){ moving=false; return; }
+    const top=(v:number)=>Math.max(-9,Math.min(9,v));
+    let speed:View={az:top((last!.view.az-first.view.az)/time),el:top((last!.view.el-first.view.el)/time)};
+    animate(seconds=>{
+      const next=glide(view,speed,seconds);
+      view=next.view; speed=next.speed;
+      return !next.done;
+    });
+  }
+  function keys(event:KeyboardEvent) {
+    const step={ArrowLeft:[1,0],ArrowRight:[-1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[event.key];
+    if(!step)return;
+    event.preventDefault();
+    turnTo(dragView(view,-step[0],step[1],8));
   }
   function select(id:Part) {
     part=id;
     expanded=true;
-    if(finish.views && !points[id]) turnTo(id==='boot'?3:1);
+    if(look && !points[id]) turnTo(lookAt(view,id));
   }
   let part = $state<Part>('doors');
   const ids = Object.keys(parts) as Part[];
@@ -103,23 +156,26 @@
   <div class="display">
     {#if stale.length}<div class="openings">Stale readings · {stale.join(', ')}</div>{/if}
     {#if open.length}<div class="openings" aria-live="polite"><Icon name="alert" size={15}/> Open · {open.join(', ')}</div>{/if}
-    <div class="stage" style:--align={alignment+'%'} role="group" aria-label="Vehicle artwork" class:rotate={!!finish.views}
+    <div class="stage" role="group" aria-label="Vehicle artwork" class:rotate={!!look}
       onpointerdown={startDrag} onpointermove={rotate} onpointerup={release} onpointercancel={release}>
-      <div class="artwork">
-        {#each finish.views ?? [finish.src] as src,i}
-          {@const offset=finish.views ? turn.current-i : 0}
-          <img {src} alt={'Zeekr 7X in '+finish.name+(finish.views?' · '+angles[i]:'')}
-            aria-hidden={!!finish.views && i!==angle}
-            style:opacity={angleWeight(offset,0)}
-            style:transform={'rotateY('+(-offset*24)+'deg)'}/>
-        {/each}
-      </div>
-      {#if !turning}
+      {#if look}
+        <div class="artwork" role="img" aria-label={'Zeekr 7X in '+finish.name+' · '+here}>
+          {#if ready!==finish.name}
+            <img src={look.photos[1]} alt="" style:width={photo.width+'%'} style:height={photo.height+'%'} style:left={photo.left+'%'} style:top={photo.top+'%'}/>
+          {/if}
+          {#key finish.name+restarts}
+            <CarView {look} {view} {moving} onready={()=>ready=finish.name} onfail={drawingFailed}/>
+          {/key}
+        </div>
+      {:else}
+        <div class="artwork"><img src={finish.src} alt={'Zeekr 7X in '+finish.name}/></div>
+      {/if}
+      {#if !moving}
         {#each ids as id}
           {@const point=points[id]}
           {#if point}
           <button class="pin" class:notice={attention(s,id)} title={parts[id]} aria-label={'Select '+parts[id]} aria-pressed={expanded && part===id}
-            style:left={point[0]+'%'} style:top={(point[1]+(finish.offsetY ?? 0))+'%'}
+            style:left={point[0]+'%'} style:top={(point[1]+(look ? 0 : finish.offsetY ?? 0))+'%'}
             onclick={()=>select(id)}>
             <span><Icon name={icons[id]} size={14}/></span>
           </button>
@@ -128,11 +184,8 @@
       {/if}
     </div>
     <div class="angles">
-      {#if finish.views}
-        <span aria-live="polite">{angles[angle]}</span>
-        {#each angles as label, i}
-          <button aria-label={'View '+label} title={label} aria-pressed={angle===i} onclick={()=>turnTo(i)}><i></i></button>
-        {/each}
+      {#if look}
+        <button class="keys" onkeydown={keys}>{here} · turn with the arrow keys</button>
       {:else}<span>{finish.name}</span>{/if}
       <button class="picker" aria-expanded={showParts} onclick={()=>showParts=!showParts}><Icon name="sliders" size={15}/> Parts</button>
     </div>
@@ -220,10 +273,11 @@
     background:radial-gradient(100% 80% at 52% 14%,var(--accent-soft),transparent 72%),var(--surface)}
   .display{min-width:0;align-self:center}
   .stage{position:relative;aspect-ratio:16/9;transform:translateY(-4%) scale(1.18);isolation:isolate}
-  .rotate{touch-action:pan-y pinch-zoom;cursor:grab;user-select:none;transform:translate(var(--align),-7%) scale(1.31)}
+  .rotate{aspect-ratio:5/3;touch-action:pinch-zoom;cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;transform:none}
   .rotate:active{cursor:grabbing}
-  .artwork{position:absolute;inset:0;isolation:isolate;perspective:1100px;pointer-events:none}
-  img{position:absolute;inset:0;width:100%;height:100%;mix-blend-mode:plus-lighter;transform-origin:50% 55%}
+  .artwork{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+  .stage:not(.rotate) .artwork{overflow:visible}
+  img{position:absolute;inset:0;width:100%;height:100%;max-width:none}
   .pin,.angles button,.overview button,.part{border:none;background:none;color:inherit;padding:0}
   .pin{position:absolute;transform:translate(-50%,-50%);height:30px;width:30px;display:grid;place-items:center}
   .pin span{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:color-mix(in srgb,var(--surface) 92%,transparent);border:1px solid var(--hairline-strong);box-shadow:0 1px 5px #0004}
@@ -231,11 +285,14 @@
   .pin.notice span{background:var(--warning);color:var(--bg)}
   .angles{display:flex;align-items:center;justify-content:center;position:relative;margin:-15px 14px 0;font-size:12px;color:var(--text-2)}
   .angles span{flex:1}
-  .angles button{width:clamp(24px,7vw,36px);height:36px;display:grid;place-items:center}
-  .angles i{width:6px;height:6px;background:var(--hairline-strong);border-radius:9px}
-  .angles button[aria-pressed=true] i{background:var(--accent);width:18px}
-  .angles .picker{flex:1;display:flex;gap:5px;justify-content:flex-end;color:var(--accent);font-weight:600}
-  @media(prefers-reduced-motion:no-preference){.angles i{transition:width .2s,background .2s}.pin{animation:appear .14s ease-out}}
+  /* Lies over the floor below the car, and lets a drag through. */
+  .rotate + .angles{margin-top:-36px;pointer-events:none}
+  .rotate + .angles .picker{pointer-events:auto}
+  .angles button{height:36px}
+  .angles .keys{position:absolute;left:0;padding:0 8px;opacity:0;pointer-events:none}
+  .angles .keys:focus-visible{opacity:1}
+  .angles .picker{margin-left:auto;display:flex;align-items:center;gap:5px;justify-content:flex-end;color:var(--accent);font-weight:600}
+  @media(prefers-reduced-motion:no-preference){.pin{animation:appear .2s ease-out}}
   @keyframes appear{from{opacity:0}to{opacity:1}}
   .summary{padding:6px 16px 12px;min-width:0}
   .soc{font-size:48px;font-weight:700;letter-spacing:-.05em;line-height:1}
@@ -275,7 +332,6 @@
   .tyres{grid-column:1/-1;border-top:1px solid var(--hairline)}
   @media(max-width:360px){
     .angles{font-size:11px;margin-inline:8px}
-    .angles button{width:21px}
     .chips :global(.pill){font-size:11px;padding-inline:6px}
     .overview strong{font-size:12px}
     .soc{font-size:40px}
@@ -284,7 +340,7 @@
   @media(min-width:900px){
     .studio{grid-template-columns:minmax(0,1.45fr) minmax(310px,1fr);align-items:center}
     .display{grid-row:1/4;align-self:start;padding-block:12px;overflow:hidden;mask-image:linear-gradient(to right,transparent,black 6% 94%,transparent)}
-    .rotate{transform:translate(var(--align),-5%) scale(1.22)}
+    .rotate{transform:none}
     .tyres{grid-column:2;margin:0 8px;align-self:start}
     .angles,.openings{margin-inline:7%}
     .summary{padding:22px 22px 18px;align-self:end}

@@ -154,7 +154,10 @@ export class Car extends DurableObject<Env> {
       this.svc.automations = new Automations(this.svc);
       this.svc.requestWake = (at) => { this.wantWake = Math.min(this.wantWake, at); };
       this.app = new App(this.db, this.store, this.notifier, this.svc);
-      if (env.BACKUPS && env.BACKUP_PUBLIC_KEY) this.app.backupNow = () => this.backupNow();
+      if (env.BACKUPS && env.BACKUP_PUBLIC_KEY) {
+        this.app.backupNow = () => this.backupNow();
+        this.svc.backupsOn = true;
+      }
       if ((await ctx.storage.getAlarm()) === null) await ctx.storage.setAlarm(Date.now() + 5000);
     });
   }
@@ -186,6 +189,7 @@ export class Car extends DurableObject<Env> {
       console.error("alarm work failed", e);
     }
     try { this.svc.checkTelemetry(); } catch (e) { console.error("telemetry check failed", e); }
+    try { this.svc.checkBackup(); } catch (e) { console.error("backup check failed", e); }
     try { await this.notifier.checkSummary(); } catch (e) { console.error("summary check failed", e); }
     await this.afterWork(true);
   }

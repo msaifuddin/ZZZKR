@@ -77,7 +77,10 @@ npx wrangler tail NAME             # the Worker's live log (no secrets are logge
 | A command says "Not confirmed" | The cloud accepted it, but the car's reported state did not change in time (asleep, poor coverage, or it really did not work). Check the car before sending it again |
 | A switch is missing on Controls | The car does not report that item's state, so it is not shown rather than guessed |
 | No alerts on the phone | Install the app first (Chrome menu > **Install app**), then **Settings > Alerts > This device > Turn on**, and allow notifications. Alerts are tied to the address: after moving to a new address, turn them on again there |
-| An alert did not arrive at night | Quiet hours hold alerts back (they are logged under **Activity > Alerts sent**) |
+| An alert did not arrive at night | Quiet hours hold alerts back (they are logged under **Activity > Alerts sent**). Tick **Also in quiet hours** under that alert in **Settings > Alerts** to get it anyway |
+| "Alerts have stopped on this device" | The browser's registration for alerts ended, or alerts were turned off for this device. Press **Turn on again** |
+| "No backup for 2 days" | The daily backup to R2 was not written. Press **Settings > Data and privacy > Back up to R2 now**. If that fails, check that the `<name>-backups` bucket still exists in the Cloudflare dashboard |
+| "Your Cloudflare sign-in has expired" | Press **Sign in again**. How long a sign-in lasts is set in Cloudflare Access |
 | GPS jumps at home | Open **Settings > Automations > Automation history**. Check the first parked zone and cable evidence. Confirm the garage is inside the saved Home radius. An uncertain Home reading holds the current mode |
 | Command result unknown | **Check result** reads the existing record. Verify the car before sending any new command |
 | Morning summary missing | Enable quiet hours and Morning summary. Check delivery channels and the alert log. No message is sent for an empty window |

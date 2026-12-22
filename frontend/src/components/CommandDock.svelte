@@ -23,6 +23,7 @@
     else if (s === 'verifying' || s === 'accepted') confirmed = 'busy';
     else if (s === 'verified') confirmed = 'ok';
     else if (s === 'not_verified') confirmed = 'fail';
+    else if (s === 'done') confirmed = 'skip'; // a released latch that nobody opened
     return [
       { label: 'Sent', st: sent },
       { label: 'Accepted', st: accepted },
@@ -39,7 +40,7 @@
       not_verified: 'Accepted, but the car has not confirmed it',
       rejected: 'Rejected by the cloud',
       error: 'Could not send',
-      done: 'Sent - the car does not report this action',
+      done: c.verifiable ? 'Sent to the car' : 'Sent - the car does not report this action',
       unknown: 'Result unknown',
     }[c.status] ?? c.status;
   });
@@ -65,7 +66,7 @@
         <li class={st.st}><span class="pip"></span>{st.label}</li>
       {/each}
     </ol>
-    {#if c.message && (tone === 'warn' || tone === 'crit')}<div class="msg">{c.message}</div>{/if}
+    {#if c.message && (tone === 'warn' || tone === 'crit' || (c.status === 'done' && c.verifiable))}<div class="msg">{c.message}</div>{/if}
     {#if c.status === 'unknown'}<button class="btn sm" style="margin-top:10px" onclick={() => app.checkAgain()}><Icon name="refresh" size={16} />Check result</button>{/if}
   </div>
 {/if}

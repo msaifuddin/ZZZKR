@@ -76,7 +76,12 @@
   <div class="panel">
     <div class="brand"><Logo size={38} /><span class="wordmark">ZZZKR</span></div>
     <div class="art"><CarHero /></div>
-    {#if !app.boot && app.loadError}
+    {#if app.expired || app.boot?.access}
+      <!-- Behind Cloudflare Access there is no ZZZKR login; this page only shows if the Access check failed. -->
+      <h1 class="h1">Sign in</h1>
+      <p class="muted">ZZZKR is signed in through Cloudflare Access. Your Cloudflare sign-in has expired or did not reach the app.</p>
+      <button class="btn primary big" onclick={() => (location.href = '/')}>Sign in again</button>
+    {:else if !app.boot && app.loadError}
       <h1 class="h1">Can not reach the server</h1>
       <p class="muted">{app.loadError}</p>
       <button class="btn primary big" onclick={() => location.reload()}>Try again</button>
@@ -104,11 +109,6 @@
         <button class="link" type="button" onclick={() => { useRecovery = !useRecovery; code = ''; error = ''; }}>{useRecovery ? 'Use the authenticator app instead' : 'Lost your phone? Use a recovery code'}</button>
         <button class="link" type="button" onclick={backToPassword}>Back</button>
       </div>
-    {:else if app.boot?.access}
-      <!-- Behind Cloudflare Access there is no ZZZKR login; this page only shows if the Access check failed. -->
-      <h1 class="h1">Sign in</h1>
-      <p class="muted">ZZZKR is signed in through Cloudflare Access. Your Cloudflare sign-in has expired or did not reach the app.</p>
-      <button class="btn primary big" onclick={() => (location.href = '/')}>Sign in again</button>
     {:else}
       <h1 class="h1">Sign in</h1>
       <form onsubmit={submit} class="stack">

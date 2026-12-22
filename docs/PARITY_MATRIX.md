@@ -62,7 +62,7 @@ The app records each confirmed command per car, so the status becomes
 
 | Feature | MyZeekr | This project | Status | Cloud source / notes |
 |---|---|---|---|---|
-| Vehicle image | Not assessed | Per-vehicle colour on Home: five current AU finishes with five angles each, plus Brook Blue (earlier AU colour, one angle) | Built | Photos blend in place. The viewer shows Sentry, tyre alerts and opening status |
+| Vehicle image | Not assessed | Per-vehicle colour on Home: five current AU finishes in 3D, all the way round and from above, plus Brook Blue (earlier AU colour, one photo) | Built | Made from five AU photos; right side mirrored, roof approximated. The viewer shows Sentry, tyre alerts and opening status |
 | Battery % and range | Yes | Home hero, Energy ring, trends | Built, AU unverified | `electricVehicleStatus.chargeLevel`, `distanceToEmptyOnBatteryOnly` |
 | Range at 100% / 20% | Not stated | Not shown | Not shown | `distanceToEmptyOnBattery100Soc` / `20Soc` gave 95 km at 100% vs 233 km current on the AU 7X; the official app never displays them |
 | Charging power, voltage, current, time until charged | Yes (`%s h %s min`) | Power on Home and Energy while charging; voltage and current on Energy; time until charged on Home ("18 h 31 min until charged") | Verified on AU 7X | Power, voltage and current from the `qrvs` charging endpoint; time until charged from the vehicle status; `timeToFullyCharged`: 2046/2047 and >1440 min mean "calculating", as in the official app |
@@ -105,9 +105,9 @@ The app records each confirmed command per car, so the status becomes
 | Window vent position | Yes (~8%) | Not offered | Not available | Payload not public |
 | Sunshade open/close | Yes | Single toggle (reads reported state) | Built, confirmed on car (30/11/2026) | `RWS target=sunshade` |
 | Frunk release | Yes | Controls, confirmation | Confirmed on car (shared account) | `RDU target=hood`. 29/11 22:15: the car reported the frunk open (`engineHoodOpenStatus`). Lift and close by hand |
-| Boot latch release | Yes (latch only) | Controls, confirmation | Confirmed on car (shared account) | `RDU target=trunk`; lid lifts by hand. Confirmed once by the car reporting `trunkOpenStatus` open (an earlier 29/11 try only unlocked) |
+| Boot latch release | Yes (latch only) | Controls, confirmation | Confirmed on car (shared account) | `RDU target=trunk` unlocks the latch for a short time; press the button on the boot to open it, or it locks again (owner, 19/12/2026). Shown as confirmed only if the boot is opened within about 90 s |
 | Boot powered open | No | Not offered | Not available (owner only) | `RDU_2` returns 037000 for shared accounts (zeekr-dash); ZZZKR offers only the latch release |
-| Boot close | No | Not offered | Not available | `RDL_2` accepted but ignored by the car |
+| Boot close | No | Not offered | Not available | Not offered by the official app over the cloud either (1.5.5 code): it opens and closes the boot only while connected by Bluetooth |
 | Charge port open/close | Open | Single toggle (reads lid state) | Built, confirmed on car | `RDO`/`RDC target=front-charge-lid`. On-car 29/11: open and close both verified against the car's reported lid state |
 | Start/stop charging | Yes | Controls, quick action | Built, AU unverified | `RCS rcs.restart` / `rcs.terminate`; verified against charge state |
 | Charge limit | Yes | Controls slider (50-100 in 5s) | Built, AU unverified | `RCS soc=limit*10` |
@@ -161,13 +161,15 @@ The app records each confirmed command per car, so the status becomes
 | Feature | MyZeekr | This project | Status | Notes |
 |---|---|---|---|---|
 | Per-type notification switches | Yes | Alert rules with parameters and cooldowns | Built, tested | |
-| Quiet hours, duplicate suppression | Not stated | Yes, with "break through" option | Built, tested | |
+| Quiet hours, duplicate suppression | Not stated | Yes, with an "Also in quiet hours" box per alert | Built, tested | On by default for car started moving, tyre warnings, cloud connection failures and Sentry not on |
 | Car moved, arrived home, left home | Partly | Yes | Built, tested | |
 | Left unlocked / window open while parked | Not stated | Yes | Built, tested | Condition rules evaluated each poll |
 | Telemetry unavailable, cloud sign-in failed | Not stated | Yes | Built, tested | |
 | Push to phone | iOS push | Web Push (PWA), webhook | Built, confirmed on the owner's phone (18/12/2026) | Web Push needs HTTPS |
 | Auto Sentry by location | Yes | Settings > Automations | Built, confirmed on car (18/12/2026) | [Parking evidence, Home drift protection and GPS fallback](USAGE.md#auto-sentry-at-home-and-away). A saved wait still applies. |
 | Automation history | Not stated | Decisions grouped by day, with evidence | Tested offline | No coordinates in decision details. Missing older evidence is labelled. |
+| Daily backup not written (Cloudflare) | No | Alert after two days without a backup to R2 | Tested with simulated time | At most once a day |
+| Notice when alerts stopped on a device | Not stated | Shown when the app is opened on that device | Tested in the demo | Also logged in Activity when the registration expired |
 | Morning summary | Not stated | Optional message after quiet hours | Tested with simulated channels | Off by default. Cooldowns apply per vehicle. |
 | Sentry-not-on reminder (Cloudflare) | No | Alert 'Sentry not on' when the car's last report (driving, or parked + locked where Auto Sentry would arm) is away from safe places with Sentry off and no new report arrives for 5 min | Built, tested (logic) | For no-signal car parks. Once per stop (keyed by odometer), breaks through quiet hours, no extra Zeekr requests. Only while Zeekr still answers (fresh read, same old report) and for episodes under 6 h |
 | Server-run weekly preconditioning | Yes | Controls > Climate schedules: days, ready time, temperature, lead time, optional heated steering wheel, battery minimum, skip next | Built, confirmed on car (18/12/2026) | Sent by this server at the start time (the car's own repeating-timer format is not public). Skips while driving, when not reported parked, when the battery level is unknown or below the minimum, or if the air conditioning is already on. Sends within 10 minutes of the start time at most; after that it is logged as missed. "Started" is announced only once the car confirms. Uses the time zone in Settings, incl. daylight saving |

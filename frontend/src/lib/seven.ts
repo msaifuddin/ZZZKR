@@ -7,15 +7,19 @@ import paint0 from '../assets/7x/Forest-Green-AWD.png';
 import type { VehicleState } from './types';
 
 const images = import.meta.glob<string>('../assets/7x/views/*.webp', {eager:true, import:'default'});
+const tops = import.meta.glob<string>('../assets/7x/model/*-top.webp', {eager:true, import:'default'});
+const rail = [0.7, 0.71, 0.74] as [number, number, number], darkRail = [0.4, 0.41, 0.44] as [number, number, number];
 const views = (paint:string) => Array.from({length:5}, (_, i) => images[`../assets/7x/views/${paint}-${i}.webp`]);
 
+const top = (paint:string) => tops[`../assets/7x/model/${paint}-top.webp`];
+
 export const finishes = [
-  { src: paint0, views: views('green'), name: 'Forest Green', paint: '#214a33', codes: ['i50', 'green', 'pbahj0081967'] },
-  { src: paint1, views: views('black'), name: 'Onyx Black', paint: '#22262e', codes: ['717', 'black', 'pbahj0161967'] },
-  { src: paint2, views: views('grey'), name: 'Tech Grey', paint: '#888f99', codes: ['zk01', 'c34', 'pbahj0201967', 'grey', 'gray'] },
+  { src: paint0, views: views('green'), top: top('green'), rail, name: 'Forest Green', paint: '#214a33', codes: ['i50', 'green', 'pbahj0081967'] },
+  { src: paint1, views: views('black'), top: top('black'), rail, name: 'Onyx Black', paint: '#22262e', codes: ['717', 'black', 'pbahj0161967'] },
+  { src: paint2, views: views('grey'), top: top('grey'), rail, name: 'Tech Grey', paint: '#888f99', codes: ['zk01', 'c34', 'pbahj0201967', 'grey', 'gray'] },
   // Zeekr Australia sells one white: its configurator says Pearl White, its model page Crystal White.
-  { src: paint3, views: views('pearl'), name: 'Pearl White', paint: '#f6f7fc', codes: ['707', 'white', 'crystalwhite', 'pbahj0181967'] },
-  { src: paint4, views: views('two-tone'), name: 'Tech Grey · Black roof', paint: '#888f99', roof: '#10141c', codes: ['techgreyblackroof', 'techgreywithblackroof'] },
+  { src: paint3, views: views('pearl'), top: top('pearl'), rail, name: 'Pearl White', paint: '#f6f7fc', codes: ['707', 'white', 'crystalwhite', 'pbahj0181967'] },
+  { src: paint4, views: views('two-tone'), top: top('two-tone'), rail: darkRail, name: 'Tech Grey · Black roof', paint: '#888f99', roof: '#10141c', codes: ['techgreyblackroof', 'techgreywithblackroof'] },
   // No longer on the Australian site; kept for cars already sold in it. Only one angle exists.
   { src: paint5, offsetY: 2, name: 'Brook Blue · Silver roof', paint: '#79acc5', roof: '#dae1eb', codes: ['2040b50g','brookblue','brookeblue','brookbluewithsilverroof'] }
 ];

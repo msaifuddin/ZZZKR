@@ -41,7 +41,7 @@ Screenshots use the built-in demo with made-up data. More in
 
 ## What it does
 
-- **Home**: your 7X in its own colour, which you can turn and tap, with
+- **Home**: a 3D 7X in your own colour, which you can turn and tap, with
   battery and range, charging, lock, Sentry, openings and tyres in one view.
   Below it: quick actions, cabin temperature, where the car is parked and
   recent activity. Values the car does not report are never guessed.
@@ -60,8 +60,9 @@ Screenshots use the built-in demo with made-up data. More in
 - **Activity**: a searchable timeline of everything the car and the app did.
 - **Alerts** to your phone (Web Push) or to a webhook (Home Assistant,
   Node-RED): charging complete or paused, scheduled charge not started,
-  battery low, left unlocked, window open, tyre warning, arrived/left a
-  place, and more, with quiet hours.
+  battery low, car started moving, left unlocked, window open, tyre warning,
+  arrived/left a place, daily backup not written, and more. Quiet hours hold
+  alerts back at night, and you choose which ones still come through.
 - **Automations** that run in the cloud even when your phone is off:
   **Auto Sentry** (Sentry on when parked away from your safe places, off at
   home, and a reminder when the car stops reporting before Sentry is on, for
@@ -78,10 +79,11 @@ The full comparison with the official app is in
 ## Interactive 7X view
 
 **Home** shows battery, range, charging, locks, openings, Sentry and tyres
-around a 7X you can drag to turn. Select a marker to inspect that part or use
-an available command. Touching the picture never sends a command by itself. The
-[interactive 7X guide](docs/USAGE.md#interactive-7x-view) explains how to use
-the angles and markers. **Controls** has the full list of commands.
+around a 3D 7X you can turn all the way round and view from above. Select a
+marker to inspect that part or use an available command. Touching the picture
+never sends a command by itself. The
+[interactive 7X guide](docs/USAGE.md#interactive-7x-view) explains how to turn
+the car and use the markers. **Controls** has the full list of commands.
 
 <details>
 <summary>Show a simulated tyre warning and open windows</summary>
@@ -95,8 +97,9 @@ pressure warning and four open windows.
 
 </details>
 
-The **Sentry** badge shows the mode the car last reported. Auto Sentry can be enabled while the badge reads Off, because
-it arms the car only when its parking conditions are met.
+The **Sentry** badge shows the mode the car last reported. Auto Sentry can be
+enabled while the badge reads Off, because it arms the car only when its
+parking conditions are met.
 
 A tyre turns red when the car itself reports a pressure or temperature warning.
 Check the age shown beside the readings before relying on them.
@@ -170,12 +173,13 @@ see what works on yours.
 | Install on your phone | Open the address in Chrome on Android > menu > **Install app** |
 | Get alerts on your phone | **Settings > Alerts > This device > Turn on** |
 | Lock, air conditioning, charging | **Controls**, or the quick actions on Home |
-| Check Sentry, openings and tyre warnings | Tap the car on **Home** to open **Controls** |
+| Check Sentry, openings and tyre warnings | Tap a marker on the car on **Home**, or **Parts** for the list |
 | Choose your car’s colour | **Settings > Vehicle > Exterior colour**, then **Save vehicle** |
 | See what a command did | The command tracker at the bottom, or **Activity > Command audit** |
 | Charging history and costs | **Energy**; set your tariff in **Settings > Tariffs** |
 | Turn on Auto Sentry | Save a Home place (**Location > Add**), then **Settings > Automations** |
 | See why Sentry armed or waited | **Settings > Automations > Automation history** |
+| Get an alert at night too | **Settings > Alerts**, tick **Also in quiet hours** under that alert |
 | Get one message after quiet hours | **Settings > Alerts > Quiet hours > Morning summary** (off by default) |
 | Download a backup | **Settings > Data and privacy > Download backup** |
 | See your version or look for an update | **Settings > About** |

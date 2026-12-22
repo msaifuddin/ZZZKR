@@ -171,25 +171,30 @@ def charge_state(ev: dict, chg: dict) -> tuple[str, bool | None]:
     return "unknown", None
 
 
+def _group(v: Any) -> dict:
+    """A group of fields. Anything else in its place (text, a list) counts as not reported."""
+    return v if isinstance(v, dict) else {}
+
+
 def normalise(raw: dict[str, Any], fetched: dict[str, float]) -> dict[str, Any]:
     """Build the normalised state from a bundle of raw endpoint payloads.
 
     raw keys: status, charging, limit, charge_plan, travel_plan, modes
     fetched: same keys -> epoch seconds this server received each payload.
     """
-    status = raw.get("status") or {}
-    add = status.get("additionalVehicleStatus") or {}
-    basic = status.get("basicVehicleStatus") or {}
-    ev = add.get("electricVehicleStatus") or {}
-    maint = add.get("maintenanceStatus") or {}
-    clim = add.get("climateStatus") or {}
-    safety = add.get("drivingSafetyStatus") or {}
-    running = add.get("runningStatus") or {}
-    chg = raw.get("charging") or {}
-    limit = raw.get("limit") or {}
-    modes = raw.get("modes") or {}
-    cplan = raw.get("charge_plan") or {}
-    tplan = raw.get("travel_plan") or {}
+    status = _group(raw.get("status"))
+    add = _group(status.get("additionalVehicleStatus"))
+    basic = _group(status.get("basicVehicleStatus"))
+    ev = _group(add.get("electricVehicleStatus"))
+    maint = _group(add.get("maintenanceStatus"))
+    clim = _group(add.get("climateStatus"))
+    safety = _group(add.get("drivingSafetyStatus"))
+    running = _group(add.get("runningStatus"))
+    chg = _group(raw.get("charging"))
+    limit = _group(raw.get("limit"))
+    modes = _group(raw.get("modes"))
+    cplan = _group(raw.get("charge_plan"))
+    tplan = _group(raw.get("travel_plan"))
     sm = SIDE_MAP
 
     st_fetched = fetched.get("status")
@@ -202,7 +207,7 @@ def normalise(raw: dict[str, Any], fetched: dict[str, float]) -> dict[str, Any]:
         return data
 
     # Battery ---------------------------------------------------------------
-    main_batt = maint.get("mainBatteryStatus") or {}
+    main_batt = _group(maint.get("mainBatteryStatus"))
     battery = section(
         st_reported,
         st_fetched,
@@ -342,7 +347,7 @@ def normalise(raw: dict[str, Any], fetched: dict[str, float]) -> dict[str, Any]:
         trip_meter_km=_num(running.get("tripMeter2")) if running.get("tripMeter2") is not None else _num(running.get("tripMeter1")),
         avg_speed=_num(running.get("avgSpeed")),
     )
-    pos = basic.get("position") or {}
+    pos = _group(basic.get("position"))
     lat = _num(pos.get("latitude"))
     lon = _num(pos.get("longitude"))
     # Some payloads scale coordinates by 3600000 (milliarcseconds).
